@@ -1,6 +1,6 @@
 // frontend/src/pages/admin/ValidasiPembayaran.jsx
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useRef } from "react";
 import Swal from "sweetalert2";
 import api from "../../services/api";
 import {
@@ -9,7 +9,6 @@ import {
   CreditCard,
   Eye,
   Loader2,
-  RefreshCcw,
   XCircle,
   Search,
   ChevronLeft,
@@ -21,15 +20,42 @@ import {
 const API_BASE = import.meta.env.VITE_API_BASE || "http://localhost:3000/api";
 const APP_BASE = API_BASE.replace("/api", "");
 
+const getPaginationItems = (currentPage, totalPages) => {
+  if (totalPages <= 7) {
+    return Array.from({ length: totalPages }, (_, i) => i + 1);
+  }
+
+  const pages = new Set([1, totalPages, currentPage]);
+  if (currentPage - 1 > 1) pages.add(currentPage - 1);
+  if (currentPage + 1 < totalPages) pages.add(currentPage + 1);
+
+  const sorted = Array.from(pages).sort((a, b) => a - b);
+  const result = [];
+
+  for (let i = 0; i < sorted.length; i++) {
+    if (i > 0 && sorted[i] - sorted[i - 1] > 1) {
+      result.push("...");
+    }
+    result.push(sorted[i]);
+  }
+
+  return result;
+};
+
 export default function ValidasiPembayaran() {
+  const tableTopRef = useRef(null);
+
   // --- STATE ---
   const [data, setData] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
 
-  // Pagination Fix 10 Data
-  const limit = 10;
-  const [currentPage, setCurrentPage] = useState(1);
+  // Pagination
+  const [pagination, setPagination] = useState({ page: 1, limit: 10 });
+
+  const scrollToTableTop = () => {
+    tableTopRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
 
   // --- FETCH DATA ---
   const fetchData = async () => {
@@ -118,12 +144,28 @@ export default function ValidasiPembayaran() {
     );
   });
 
-  const totalPages = Math.ceil(filteredData.length / limit) || 1;
-  const currentData = filteredData.slice((currentPage - 1) * limit, currentPage * limit);
+  const totalPages = Math.ceil(filteredData.length / pagination.limit) || 1;
+  const currentPage = pagination.page > totalPages ? totalPages : pagination.page;
+  const currentData = filteredData.slice(
+    (currentPage - 1) * pagination.limit,
+    currentPage * pagination.limit
+  );
+  const paginationItems = getPaginationItems(currentPage, totalPages);
 
   useEffect(() => {
-    setCurrentPage(1);
+    setPagination((prev) => ({ ...prev, page: 1 }));
   }, [searchQuery]);
+
+  const handlePageChange = (newPage) => {
+    if (newPage < 1 || newPage > totalPages) return;
+    setPagination((prev) => ({ ...prev, page: newPage }));
+    scrollToTableTop();
+  };
+
+  const handleLimitChange = (newLimit) => {
+    setPagination({ page: 1, limit: Number(newLimit) });
+    scrollToTableTop();
+  };
 
   // --- STATS CALCULATION ---
   const totalPending = data.filter((d) => ["pending", "menunggu_validasi"].includes(d.status)).length;
@@ -141,7 +183,10 @@ export default function ValidasiPembayaran() {
         </div>
 
         {/* CONTENT CARD */}
-        <div className="rounded-xl border border-[#071E3D]/10 bg-white p-6 shadow-sm">
+        <div
+          ref={tableTopRef}
+          className="scroll-mt-24 rounded-xl border border-[#071E3D]/10 bg-white p-6 shadow-sm"
+        >
           
           {/* Header & Search */}
           <div className="mb-6 flex flex-col items-start justify-between gap-4 md:flex-row md:items-center">
@@ -157,7 +202,10 @@ export default function ValidasiPembayaran() {
                 placeholder="Cari Skema, Metode, atau Status..."
                 className="w-full rounded-lg border border-[#071E3D]/20 bg-[#FAFAFA] py-2.5 pl-10 pr-4 text-[13px] text-[#071E3D] outline-none transition-all focus:border-[#CC6B27] focus:bg-white focus:ring-2 focus:ring-[#CC6B27]/10"
                 value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
+                onChange={(e) => {
+                  setSearchQuery(e.target.value);
+                  scrollToTableTop();
+                }}
               />
             </div>
           </div>
@@ -195,7 +243,7 @@ export default function ValidasiPembayaran() {
                     return (
                       <tr key={item.id_pembayaran} className="border-b border-[#071E3D]/5 transition-colors hover:bg-[#CC6B27]/5">
                         <td className="px-4 py-3 text-center text-[13.5px] font-semibold text-[#071E3D]">
-                          {(currentPage - 1) * limit + index + 1}
+                          {(currentPage - 1) * pagination.limit + index + 1}
                         </td>
                         <td className="px-4 py-3">
                           <div className="text-[13.5px] font-bold text-[#071E3D]">
@@ -261,29 +309,67 @@ export default function ValidasiPembayaran() {
             </table>
           </div>
 
-          {/* --- PAGINATION --- */}
+          {/* PAGINATION FLEKSIBEL */}
           {filteredData.length > 0 && (
-            <div className="mt-6 flex items-center justify-between border-t border-[#071E3D]/10 pt-5 text-[13px] font-medium text-[#182D4A]">
-              <span>
-                Menampilkan {((currentPage - 1) * limit) + 1} - {Math.min(currentPage * limit, filteredData.length)} dari {filteredData.length} data
-              </span>
-              <div className="flex items-center gap-2">
-                <button 
-                  className="rounded-md border border-[#071E3D]/20 p-1.5 transition-all hover:border-[#CC6B27]/30 hover:bg-[#CC6B27]/10 hover:text-[#CC6B27] disabled:opacity-50 disabled:hover:border-[#071E3D]/20 disabled:hover:bg-transparent disabled:hover:text-[#182D4A]"
-                  disabled={currentPage === 1}
-                  onClick={() => setCurrentPage(prev => prev - 1)}
-                >
-                  <ChevronLeft size={18}/>
-                </button>
-                <span className="rounded-md border border-[#071E3D]/10 bg-[#FAFAFA] px-4 py-1.5 font-bold text-[#071E3D]">
-                  {currentPage} / {totalPages}
+            <div className="flex flex-col items-center justify-between gap-4 mt-4 text-[13px] font-medium text-[#182D4A] sm:flex-row">
+              <div className="flex flex-wrap items-center gap-3">
+                <div className="flex items-center gap-2">
+                  <span>Tampilkan</span>
+                  <select
+                    value={pagination.limit}
+                    onChange={(e) => handleLimitChange(e.target.value)}
+                    className="rounded-lg border border-[#071E3D]/20 bg-[#FAFAFA] px-2.5 py-1 text-[13px] font-bold text-[#071E3D] outline-none transition-all focus:border-[#CC6B27] focus:bg-white"
+                  >
+                    <option value={5}>5</option>
+                    <option value={10}>10</option>
+                    <option value={25}>25</option>
+                    <option value={50}>50</option>
+                  </select>
+                </div>
+                <span>
+                  Menampilkan {(currentPage - 1) * pagination.limit + 1} -{" "}
+                  {Math.min(currentPage * pagination.limit, filteredData.length)} dari {filteredData.length} data
                 </span>
-                <button 
-                  className="rounded-md border border-[#071E3D]/20 p-1.5 transition-all hover:border-[#CC6B27]/30 hover:bg-[#CC6B27]/10 hover:text-[#CC6B27] disabled:opacity-50 disabled:hover:border-[#071E3D]/20 disabled:hover:bg-transparent disabled:hover:text-[#182D4A]"
-                  disabled={currentPage >= totalPages}
-                  onClick={() => setCurrentPage(prev => prev + 1)}
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  className="flex h-8 w-8 items-center justify-center rounded-full border border-[#071E3D]/15 bg-white text-[#182D4A] transition-all hover:border-[#CC6B27]/40 hover:bg-[#CC6B27]/10 hover:text-[#CC6B27] disabled:opacity-40 disabled:pointer-events-none"
+                  disabled={currentPage === 1}
+                  onClick={() => handlePageChange(currentPage - 1)}
                 >
-                  <ChevronRight size={18}/>
+                  <ChevronLeft size={16} />
+                </button>
+                {paginationItems.map((item, idx) =>
+                  item === "..." ? (
+                    <span
+                      key={`dots-${idx}`}
+                      className="flex h-8 w-8 items-center justify-center text-[13px] font-bold text-[#182D4A]/60 select-none"
+                    >
+                      ...
+                    </span>
+                  ) : (
+                    <button
+                      key={item}
+                      type="button"
+                      onClick={() => handlePageChange(item)}
+                      className={`flex h-8 w-8 items-center justify-center rounded-full text-[13px] font-bold transition-all ${
+                        currentPage === item
+                          ? "bg-[#071E3D] text-white shadow-sm"
+                          : "border border-[#071E3D]/15 bg-white text-[#182D4A] hover:border-[#CC6B27]/40 hover:bg-[#CC6B27]/10 hover:text-[#CC6B27]"
+                      }`}
+                    >
+                      {item}
+                    </button>
+                  )
+                )}
+                <button
+                  type="button"
+                  className="flex h-8 w-8 items-center justify-center rounded-full border border-[#071E3D]/15 bg-white text-[#182D4A] transition-all hover:border-[#CC6B27]/40 hover:bg-[#CC6B27]/10 hover:text-[#CC6B27] disabled:opacity-40 disabled:pointer-events-none"
+                  disabled={currentPage >= totalPages}
+                  onClick={() => handlePageChange(currentPage + 1)}
+                >
+                  <ChevronRight size={16} />
                 </button>
               </div>
             </div>

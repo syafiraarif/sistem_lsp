@@ -1,5 +1,5 @@
 // frontend/src/pages/admin/Skema.jsx
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import api from "../../services/api";
 import { useNavigate } from "react-router-dom";
 import { notifikasi } from "../../components/ui/notifikasi";
@@ -31,6 +31,7 @@ const Skema = () => {
   const navigate = useNavigate();
   const [data, setData] = useState([]);
   const [loading, setLoading] = useState(true);
+  const tableTopRef = useRef(null);
 
   // Search & Filter State
   const [searchTerm, setSearchTerm] = useState("");
@@ -65,6 +66,10 @@ const Skema = () => {
   };
 
   const [formData, setFormData] = useState(initialFormState);
+
+  const scrollToTableTop = () => {
+    tableTopRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
 
   const fetchData = async () => {
     setLoading(true);
@@ -324,6 +329,17 @@ const Skema = () => {
     pagination.page * pagination.limit
   );
 
+  const handlePageChange = (newPage) => {
+    if (newPage < 1 || newPage > totalPages) return;
+    setPagination((prev) => ({ ...prev, page: newPage }));
+    scrollToTableTop();
+  };
+
+  const handleLimitChange = (newLimit) => {
+    setPagination({ page: 1, limit: Number(newLimit) });
+    scrollToTableTop();
+  };
+
   const totalAktif = data.filter((item) => item.status === "aktif").length;
   const totalDraft = data.filter((item) => item.status === "draft").length;
   const totalNonaktif = data.filter((item) => item.status === "nonaktif").length;
@@ -339,7 +355,7 @@ const Skema = () => {
       </div>
 
       {/* CARD TABEL */}
-      <div className="bg-white border border-[#071E3D]/10 rounded-xl shadow-sm p-6 flex flex-col gap-4">
+      <div ref={tableTopRef} className="scroll-mt-24 bg-white border border-[#071E3D]/10 rounded-xl shadow-sm p-6 flex flex-col gap-4">
         {/* Header Tabel */}
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between mb-2">
           <h4 className="m-0 flex items-center gap-2 text-[16px] font-bold text-[#071E3D]">
@@ -370,6 +386,7 @@ const Skema = () => {
               onChange={(e) => {
                 setSearchTerm(e.target.value);
                 setPagination((prev) => ({ ...prev, page: 1 }));
+                scrollToTableTop();
               }}
               className="w-full rounded-lg border border-[#071E3D]/20 bg-[#FAFAFA] focus:bg-white py-2.5 pl-10 pr-4 text-[13px] text-[#071E3D] outline-none transition-all focus:border-[#CC6B27] focus:ring-2 focus:ring-[#CC6B27]/10"
             />
@@ -384,6 +401,7 @@ const Skema = () => {
               onChange={(e) => {
                 setFilterStatus(e.target.value);
                 setPagination((prev) => ({ ...prev, page: 1 }));
+                scrollToTableTop();
               }}
               className="w-full rounded-lg border border-[#071E3D]/20 bg-[#FAFAFA] focus:bg-white py-2.5 pl-10 pr-4 text-[13px] font-bold text-[#071E3D] outline-none transition-all focus:border-[#CC6B27] focus:ring-2 focus:ring-[#CC6B27]/10 appearance-none"
             >
@@ -395,7 +413,7 @@ const Skema = () => {
           </div>
         </div>
 
-        {/* Tabel Terbungkus Border Rounded (Scrollbar abu-abu tua bawaan browser sama seperti Pengaduan) */}
+        {/* Tabel Terbungkus Border Rounded */}
         <div className="overflow-x-auto rounded-lg border border-[#071E3D]/10">
           <table className="w-full min-w-[1250px] border-collapse bg-white text-left">
             <thead>
@@ -533,30 +551,58 @@ const Skema = () => {
           </table>
         </div>
 
-        {/* Pagination */}
+        {/* Pagination Feedback Style */}
         {filteredData.length > 0 && (
           <div className="flex flex-col items-center justify-between gap-4 mt-4 text-[13px] font-medium text-[#182D4A] sm:flex-row">
-            <span>
-              Menampilkan {(pagination.page - 1) * pagination.limit + 1} -{" "}
-              {Math.min(pagination.page * pagination.limit, filteredData.length)} dari {filteredData.length} data
-            </span>
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="flex items-center gap-2">
+                <span>Tampilkan</span>
+                <select
+                  value={pagination.limit}
+                  onChange={(e) => handleLimitChange(e.target.value)}
+                  className="rounded-lg border border-[#071E3D]/20 bg-[#FAFAFA] px-2.5 py-1 text-[13px] font-bold text-[#071E3D] outline-none transition-all focus:border-[#CC6B27] focus:bg-white"
+                >
+                  <option value={5}>5</option>
+                  <option value={10}>10</option>
+                  <option value={25}>25</option>
+                  <option value={50}>50</option>
+                </select>
+              </div>
+              <span>
+                Menampilkan {(pagination.page - 1) * pagination.limit + 1} -{" "}
+                {Math.min(pagination.page * pagination.limit, filteredData.length)} dari {filteredData.length} data
+              </span>
+            </div>
             <div className="flex items-center gap-2">
               <button
-                className="rounded-md border border-[#071E3D]/20 p-1.5 transition-all hover:border-[#CC6B27]/30 hover:bg-[#CC6B27]/10 hover:text-[#CC6B27] disabled:opacity-50"
+                type="button"
+                className="flex h-8 w-8 items-center justify-center rounded-full border border-[#071E3D]/15 bg-white text-[#182D4A] transition-all hover:border-[#CC6B27]/40 hover:bg-[#CC6B27]/10 hover:text-[#CC6B27] disabled:opacity-40 disabled:pointer-events-none"
                 disabled={pagination.page === 1}
-                onClick={() => setPagination((prev) => ({ ...prev, page: prev.page - 1 }))}
+                onClick={() => handlePageChange(pagination.page - 1)}
               >
-                <ChevronLeft size={18} />
+                <ChevronLeft size={16} />
               </button>
-              <span className="rounded-md border border-[#071E3D]/10 bg-[#FAFAFA] px-4 py-1.5 font-bold text-[#071E3D]">
-                {pagination.page} / {totalPages}
-              </span>
+              {Array.from({ length: totalPages }, (_, idx) => idx + 1).map((pageNum) => (
+                <button
+                  key={pageNum}
+                  type="button"
+                  onClick={() => handlePageChange(pageNum)}
+                  className={`flex h-8 w-8 items-center justify-center rounded-full text-[13px] font-bold transition-all ${
+                    pagination.page === pageNum
+                      ? "bg-[#071E3D] text-white shadow-sm"
+                      : "border border-[#071E3D]/15 bg-white text-[#182D4A] hover:border-[#CC6B27]/40 hover:bg-[#CC6B27]/10 hover:text-[#CC6B27]"
+                  }`}
+                >
+                  {pageNum}
+                </button>
+              ))}
               <button
-                className="rounded-md border border-[#071E3D]/20 p-1.5 transition-all hover:border-[#CC6B27]/30 hover:bg-[#CC6B27]/10 hover:text-[#CC6B27] disabled:opacity-50"
+                type="button"
+                className="flex h-8 w-8 items-center justify-center rounded-full border border-[#071E3D]/15 bg-white text-[#182D4A] transition-all hover:border-[#CC6B27]/40 hover:bg-[#CC6B27]/10 hover:text-[#CC6B27] disabled:opacity-40 disabled:pointer-events-none"
                 disabled={pagination.page >= totalPages}
-                onClick={() => setPagination((prev) => ({ ...prev, page: prev.page + 1 }))}
+                onClick={() => handlePageChange(pagination.page + 1)}
               >
-                <ChevronRight size={18} />
+                <ChevronRight size={16} />
               </button>
             </div>
           </div>
@@ -782,7 +828,7 @@ const Skema = () => {
                   </div>
                 </section>
 
-                {/* SECTION 2: BERKAS DOKUMEN SKEMA (NAMA/UNGGAH & PRATINJAU SAMPING-SAMPINGAN) */}
+                {/* SECTION 2: BERKAS DOKUMEN SKEMA */}
                 <section>
                   <FilePreviewPanel
                     title="Berkas Dokumen Skema (PDF)"
@@ -826,7 +872,7 @@ const Skema = () => {
         </div>
       )}
 
-      {/* SCROLLBAR CUSTOM (Khusus untuk scroll vertikal dalam modal) */}
+      {/* SCROLLBAR CUSTOM */}
       <style
         dangerouslySetInnerHTML={{
           __html: `
@@ -929,9 +975,9 @@ function FilePreviewPanel({
         </h4>
       </div>
 
-      {/* GRID SAMPING-SAMPINGAN (Kiri: Upload & Nama File, Kanan: Pratinjau Dokumen) */}
+      {/* GRID SAMPING-SAMPINGAN */}
       <div className="grid grid-cols-1 gap-5 p-5 lg:grid-cols-12">
-        {/* KOLOM KIRI: INPUT FILE & INFO NAMA FILE (5 Kolom) */}
+        {/* KOLOM KIRI: INPUT FILE & INFO NAMA FILE */}
         <div className="flex flex-col justify-center rounded-xl border border-dashed border-[#071E3D]/20 bg-[#FAFAFA] p-5 text-center lg:col-span-5">
           {modalType !== "detail" && (
             <>
@@ -973,7 +1019,7 @@ function FilePreviewPanel({
           )}
         </div>
 
-        {/* KOLOM KANAN: PRATINJAU DOKUMEN (7 Kolom) */}
+        {/* KOLOM KANAN: PRATINJAU DOKUMEN */}
         <div className={`flex flex-col overflow-hidden rounded-xl border border-[#071E3D]/10 bg-[#FAFAFA] lg:col-span-7 ${showFull ? "min-h-[500px]" : "min-h-[280px]"}`}>
           <div className="flex items-center justify-between border-b border-[#071E3D]/10 bg-white px-4 py-3">
             <span className="text-[11px] font-bold uppercase tracking-wider text-[#071E3D]">Pratinjau Dokumen</span>

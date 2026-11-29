@@ -1,14 +1,16 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import Swal from 'sweetalert2';
 import api from "../../services/api";
 import { getProvinsi, getKota, getKecamatan, getKelurahan } from "../../services/wilayah.service";
 import { 
   Search, Plus, Eye, Edit2, Trash2, X, Save, Upload, FileSpreadsheet,
   MapPin, User, Building2, Loader2, FileText, Home, Mail, Key, CheckCircle,
-  Filter, Download, FileSearch
+  Filter, Download, FileSearch, ChevronLeft, ChevronRight
 } from 'lucide-react';
 
 const TempatUji = () => {
+  const tableTopRef = useRef(null);
+
   // --- STATE UTAMA ---
   const [data, setData] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -31,6 +33,7 @@ const TempatUji = () => {
 
   // Pagination
   const [pagination, setPagination] = useState({ page: 1, limit: 10, total: 0 });
+  const [isServerPaginated, setIsServerPaginated] = useState(false);
 
   // --- STATE WILAYAH ---
   const [provinsiList, setProvinsiList] = useState([]);
@@ -60,6 +63,10 @@ const TempatUji = () => {
   };
   const [formData, setFormData] = useState(initialFormState);
 
+  const scrollToTableTop = () => {
+    tableTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
   // --- Helper File URL & Preview ---
   const buildFileUrl = (path) => {
     if (!path) return null;
@@ -86,8 +93,11 @@ const TempatUji = () => {
   // --- LOAD DATA ---
   useEffect(() => {
     fetchData();
+  }, [pagination.page, pagination.limit, searchTerm, filterStatus]);
+
+  useEffect(() => {
     fetchProvinsiInit();
-  }, [pagination.page, searchTerm, filterStatus]);
+  }, []);
 
   const fetchData = async () => {
     setLoading(true);
@@ -102,10 +112,13 @@ const TempatUji = () => {
       });
       const result = response.data.data || response.data;
       if (Array.isArray(result)) {
+        setIsServerPaginated(false);
         setData(result);
-      } else if (result.rows) {
+        setPagination(prev => ({ ...prev, total: result.length }));
+      } else if (result && Array.isArray(result.rows)) {
+        setIsServerPaginated(true);
         setData(result.rows);
-        setPagination(prev => ({ ...prev, total: result.count }));
+        setPagination(prev => ({ ...prev, total: Number(result.count ?? result.rows.length) }));
       }
     } catch (error) {
       console.error("Error fetching TUK:", error);
@@ -119,6 +132,38 @@ const TempatUji = () => {
       const res = await getProvinsi();
       setProvinsiList(Array.isArray(res) ? res : (res?.data || []));
     } catch (err) { console.error("Gagal load provinsi", err); }
+  };
+
+  // --- PAGINATION & FILTER LOGIC ---
+  const filteredClientData = isServerPaginated
+    ? data
+    : data.filter((item) => {
+        const search = searchTerm.toLowerCase();
+        const matchSearch =
+          (item.nama_tuk && item.nama_tuk.toLowerCase().includes(search)) ||
+          (item.kode_tuk && item.kode_tuk.toLowerCase().includes(search));
+        const matchStatus = filterStatus ? item.status === filterStatus : true;
+        return matchSearch && matchStatus;
+      });
+
+  const totalItems = isServerPaginated ? pagination.total : filteredClientData.length;
+  const totalPages = Math.ceil(totalItems / pagination.limit) || 1;
+  const paginatedData = isServerPaginated
+    ? data
+    : filteredClientData.slice(
+        (pagination.page - 1) * pagination.limit,
+        pagination.page * pagination.limit
+      );
+
+  const handlePageChange = (newPage) => {
+    if (newPage < 1 || newPage > totalPages) return;
+    setPagination((prev) => ({ ...prev, page: newPage }));
+    scrollToTableTop();
+  };
+
+  const handleLimitChange = (newLimit) => {
+    setPagination((prev) => ({ ...prev, page: 1, limit: Number(newLimit) }));
+    scrollToTableTop();
   };
 
   // --- HANDLER WILAYAH ---
@@ -379,7 +424,7 @@ const TempatUji = () => {
     }
   };
 
-  // --- TAMBAHAN BARU: DOWNLOAD TEMPLATE EXCEL ---
+  // --- DOWNLOAD TEMPLATE EXCEL ---
   const handleDownloadTemplate = async () => {
     try {
       const response = await api.get('/admin/download-template-tuk', { responseType: 'blob' });
@@ -424,8 +469,10 @@ const TempatUji = () => {
   return (
     <div className="min-h-screen bg-[#FAFAFA] p-6 md:p-8 flex flex-col gap-6">
       {/* CARD TABEL */}
-      <div className="bg-white border border-[#071E3D]/10 rounded-xl shadow-sm p-6 flex flex-col gap-4">
-        
+      <div
+        ref={tableTopRef}
+        className="scroll-mt-24 bg-white border border-[#071E3D]/10 rounded-xl shadow-sm p-6 flex flex-col gap-4"
+      >
         {/* Header Card & Tombol Aksi Berdampingan di Kanan */}
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between mb-2">
           <h4 className="m-0 flex items-center gap-2 text-[16px] font-bold text-[#071E3D]">
@@ -434,7 +481,6 @@ const TempatUji = () => {
           </h4>
 
           <div className="flex flex-wrap items-center gap-3">
-            {/* TOMBOL TEMPLATE EXCEL BARU */}
             <button
               type="button"
               onClick={handleDownloadTemplate}
@@ -478,6 +524,7 @@ const TempatUji = () => {
               onChange={(e) => {
                 setSearchTerm(e.target.value);
                 setPagination(prev => ({ ...prev, page: 1 }));
+                scrollToTableTop();
               }}
               className="w-full rounded-lg border border-[#071E3D]/20 bg-[#FAFAFA] focus:bg-white py-2.5 pl-10 pr-4 text-[13px] text-[#071E3D] outline-none transition-all focus:border-[#CC6B27] focus:ring-2 focus:ring-[#CC6B27]/10"
             />
@@ -490,6 +537,7 @@ const TempatUji = () => {
               onChange={(e) => {
                 setFilterStatus(e.target.value);
                 setPagination(prev => ({ ...prev, page: 1 }));
+                scrollToTableTop();
               }}
               className="w-full rounded-lg border border-[#071E3D]/20 bg-[#FAFAFA] focus:bg-white py-2.5 pl-10 pr-4 text-[13px] font-bold text-[#071E3D] outline-none transition-all focus:border-[#CC6B27] focus:ring-2 focus:ring-[#CC6B27]/10 appearance-none cursor-pointer"
             >
@@ -522,8 +570,8 @@ const TempatUji = () => {
                     <p className="text-[#182D4A] font-medium text-[14px]">Memuat data TUK...</p>
                   </td>
                 </tr>
-              ) : data.length > 0 ? (
-                data.map((item, idx) => (
+              ) : paginatedData.length > 0 ? (
+                paginatedData.map((item, idx) => (
                   <tr key={item.id_tuk || idx} className="hover:bg-[#CC6B27]/5 transition-colors">
                     <td className="py-4 px-4 text-center font-bold text-[#071E3D] text-[13.5px]">{(pagination.page - 1) * pagination.limit + idx + 1}</td>
                     <td className="py-4 px-4">
@@ -608,6 +656,63 @@ const TempatUji = () => {
             </tbody>
           </table>
         </div>
+
+        {/* Pagination Feedback Style */}
+        {totalItems > 0 && (
+          <div className="flex flex-col items-center justify-between gap-4 mt-4 text-[13px] font-medium text-[#182D4A] sm:flex-row">
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="flex items-center gap-2">
+                <span>Tampilkan</span>
+                <select
+                  value={pagination.limit}
+                  onChange={(e) => handleLimitChange(e.target.value)}
+                  className="rounded-lg border border-[#071E3D]/20 bg-[#FAFAFA] px-2.5 py-1 text-[13px] font-bold text-[#071E3D] outline-none transition-all focus:border-[#CC6B27] focus:bg-white"
+                >
+                  <option value={5}>5</option>
+                  <option value={10}>10</option>
+                  <option value={25}>25</option>
+                  <option value={50}>50</option>
+                </select>
+              </div>
+              <span>
+                Menampilkan {(pagination.page - 1) * pagination.limit + 1} -{" "}
+                {Math.min(pagination.page * pagination.limit, totalItems)} dari {totalItems} data
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                className="flex h-8 w-8 items-center justify-center rounded-full border border-[#071E3D]/15 bg-white text-[#182D4A] transition-all hover:border-[#CC6B27]/40 hover:bg-[#CC6B27]/10 hover:text-[#CC6B27] disabled:opacity-40 disabled:pointer-events-none"
+                disabled={pagination.page === 1}
+                onClick={() => handlePageChange(pagination.page - 1)}
+              >
+                <ChevronLeft size={16} />
+              </button>
+              {Array.from({ length: totalPages }, (_, idx) => idx + 1).map((pageNum) => (
+                <button
+                  key={pageNum}
+                  type="button"
+                  onClick={() => handlePageChange(pageNum)}
+                  className={`flex h-8 w-8 items-center justify-center rounded-full text-[13px] font-bold transition-all ${
+                    pagination.page === pageNum
+                      ? "bg-[#071E3D] text-white shadow-sm"
+                      : "border border-[#071E3D]/15 bg-white text-[#182D4A] hover:border-[#CC6B27]/40 hover:bg-[#CC6B27]/10 hover:text-[#CC6B27]"
+                  }`}
+                >
+                  {pageNum}
+                </button>
+              ))}
+              <button
+                type="button"
+                className="flex h-8 w-8 items-center justify-center rounded-full border border-[#071E3D]/15 bg-white text-[#182D4A] transition-all hover:border-[#CC6B27]/40 hover:bg-[#CC6B27]/10 hover:text-[#CC6B27] disabled:opacity-40 disabled:pointer-events-none"
+                disabled={pagination.page >= totalPages}
+                onClick={() => handlePageChange(pagination.page + 1)}
+              >
+                <ChevronRight size={16} />
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* --- MODAL FORM UTAMA --- */}

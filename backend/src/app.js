@@ -1,11 +1,12 @@
 const express = require("express");
 const cors = require("cors");
 const helmet = require("helmet");
-const rateLimit = require("express-rate-limit");
 const path = require("path");
 const { apiLimiter } = require("./middlewares/rateLimit.middleware");
 
 const app = express();
+
+app.set("trust proxy", 1);
 
 app.use(
   cors({
@@ -17,11 +18,10 @@ app.use(
 app.use(
   helmet({
     crossOriginResourcePolicy: { policy: "cross-origin" },
-    
     contentSecurityPolicy: {
       directives: {
         ...helmet.contentSecurityPolicy.getDefaultDirectives(),
-        "frame-ancestors": ["'self'", "http://localhost:5173"], 
+        "frame-ancestors": ["'self'", "http://localhost:5173"],
       },
     },
   })
@@ -37,12 +37,7 @@ app.use(
   express.static(path.join(__dirname, "../uploads"))
 );
 
-const limiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: 100
-});
-
-app.use("/api", limiter);
+// Gunakan satu limiter saja dari rateLimit.middleware.js
 app.use("/api", apiLimiter);
 
 app.use("/api/auth", require("./routes/auth.routes"));

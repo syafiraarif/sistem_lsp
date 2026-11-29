@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import Swal from 'sweetalert2';
 import api from "../../services/api"; 
 import { getProvinsi, getKota, getKecamatan, getKelurahan } from "../../services/wilayah.service";
@@ -8,7 +8,32 @@ import {
   GraduationCap, MapPin, Mail, Briefcase, Users, Key, ChevronLeft, ChevronRight, Download
 } from 'lucide-react';
 
+// Helper pagination fleksibel: tampilkan semua jika <= 7, pakai "..." jika > 7
+const getPaginationItems = (currentPage, totalPages) => {
+  if (totalPages <= 7) {
+    return Array.from({ length: totalPages }, (_, i) => i + 1);
+  }
+
+  const pages = new Set([1, totalPages, currentPage]);
+  if (currentPage - 1 > 1) pages.add(currentPage - 1);
+  if (currentPage + 1 < totalPages) pages.add(currentPage + 1);
+
+  const sorted = Array.from(pages).sort((a, b) => a - b);
+  const result = [];
+
+  for (let i = 0; i < sorted.length; i++) {
+    if (i > 0 && sorted[i] - sorted[i - 1] > 1) {
+      result.push("...");
+    }
+    result.push(sorted[i]);
+  }
+
+  return result;
+};
+
 const TambahAsesi = () => {
+  const tableTopRef = useRef(null);
+
   // --- STATE UTAMA ---
   const [data, setData] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -50,11 +75,16 @@ const TambahAsesi = () => {
   const [formData, setFormData] = useState(initialFormState);
   const [fileExcel, setFileExcel] = useState(null);
 
+  const scrollToTableTop = () => {
+    tableTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
   // --- FETCH DATA ---
-  const fetchData = async (page = 1, search = '', showLoading = true) => {
+  const fetchData = async (page = 1, search = '', showLoading = true, limitOverride = null) => {
     if (showLoading) setLoading(true);
+    const activeLimit = limitOverride ?? pagination.limit;
     try {
-      const response = await api.get(`/admin/asesi?page=${page}&limit=${pagination.limit}&search=${search}`);
+      const response = await api.get(`/admin/asesi?page=${page}&limit=${activeLimit}&search=${search}`);
       const resBody = response.data !== undefined ? response.data : response;
 
       let listData = [];
@@ -73,6 +103,7 @@ const TambahAsesi = () => {
       setPagination(prev => ({
         ...prev,
         page: pag?.currentPage || page,
+        limit: activeLimit,
         total: pag?.totalItems || listData.length,
         totalPages: pag?.totalPages || 1
       }));
@@ -84,15 +115,15 @@ const TambahAsesi = () => {
   };
 
   useEffect(() => {
-    fetchData(pagination.page, searchTerm);
+    fetchData(pagination.page, searchTerm, true, pagination.limit);
     loadProvinsi();
 
     const refreshInterval = setInterval(() => {
-      fetchData(pagination.page, searchTerm, false);
+      fetchData(pagination.page, searchTerm, false, pagination.limit);
     }, 15000);
 
     return () => clearInterval(refreshInterval);
-  }, [pagination.page, searchTerm]);
+  }, [pagination.page, pagination.limit, searchTerm]);
 
   // --- WILAYAH FETCHERS ---
   const loadProvinsi = async () => {
@@ -268,7 +299,7 @@ const TambahAsesi = () => {
       delete payload.no_hp;
 
       await api.put(`/admin/asesi/${currentId}`, payload);
-      await fetchData(pagination.page, searchTerm, false);
+      await fetchData(pagination.page, searchTerm, false, pagination.limit);
 
       await Swal.fire(
         'Sukses!',
@@ -279,7 +310,7 @@ const TambahAsesi = () => {
       );
 
       setShowModal(false);
-      fetchData(pagination.page, searchTerm);
+      fetchData(pagination.page, searchTerm, true, pagination.limit);
       resetForm();
     } catch (error) {
       Swal.fire('Error', error.response?.data?.message || 'Terjadi kesalahan saat memperbarui', 'error');
@@ -331,7 +362,7 @@ const TambahAsesi = () => {
 
       setShowImportModal(false);
       setFileExcel(null);
-      fetchData(pagination.page);
+      fetchData(pagination.page, searchTerm, true, pagination.limit);
 
     } catch (error) {
       Swal.fire('Error', error.response?.data?.message || 'Gagal import excel', 'error');
@@ -404,6 +435,21 @@ const TambahAsesi = () => {
     item.nik?.includes(searchTerm)
   );
 
+  const totalPages = pagination.totalPages || Math.ceil(filteredData.length / pagination.limit) || 1;
+  const totalItems = pagination.total || filteredData.length;
+  const paginationItems = getPaginationItems(pagination.page, totalPages);
+
+  const handlePageChange = (newPage) => {
+    if (newPage < 1 || newPage > totalPages) return;
+    setPagination(prev => ({ ...prev, page: newPage }));
+    scrollToTableTop();
+  };
+
+  const handleLimitChange = (newLimit) => {
+    setPagination(prev => ({ ...prev, page: 1, limit: Number(newLimit) }));
+    scrollToTableTop();
+  };
+
   const inputClass = (name) => `w-full p-2.5 border rounded-lg text-[13px] text-[#071E3D] bg-[#FAFAFA] focus:bg-white focus:outline-none transition-all disabled:opacity-70 disabled:bg-gray-100 font-medium placeholder:text-[#182D4A]/40
     ${errors[name] ? 'border-red-500 focus:border-red-500 focus:ring-1 focus:ring-red-500' : 'border-[#071E3D]/20 focus:border-[#CC6B27] focus:ring-2 focus:ring-[#CC6B27]/10'}
   `;
@@ -412,7 +458,10 @@ const TambahAsesi = () => {
     <div className="p-6 md:p-8 bg-[#FAFAFA] min-h-screen flex flex-col gap-6">
       
       {/* TABLE SECTION */}
-      <div className="bg-white border border-[#071E3D]/10 rounded-xl shadow-sm p-6 flex flex-col gap-4">
+      <div
+        ref={tableTopRef}
+        className="scroll-mt-24 bg-white border border-[#071E3D]/10 rounded-xl shadow-sm p-6 flex flex-col gap-4"
+      >
         
         {/* Header Daftar Asesi & Tombol Aksi di Kanan */}
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between mb-1">
@@ -447,7 +496,11 @@ const TambahAsesi = () => {
               placeholder="Cari berdasarkan Nama atau NIK..." 
               className="w-full pl-10 pr-4 py-2.5 rounded-lg border border-[#071E3D]/20 text-[#071E3D] bg-[#FAFAFA] focus:bg-white focus:outline-none focus:border-[#CC6B27] focus:ring-2 focus:ring-[#CC6B27]/10 transition-all text-[13px]"
               value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
+              onChange={(e) => {
+                setSearchTerm(e.target.value);
+                setPagination(prev => ({ ...prev, page: 1 }));
+                scrollToTableTop();
+              }}
             />
           </div>
         </div>
@@ -548,29 +601,67 @@ const TambahAsesi = () => {
           </table>
         </div>
 
-        {/* PAGINATION */}
+        {/* PAGINATION FLEKSIBEL */}
         {filteredData.length > 0 && (
-          <div className="flex justify-between items-center mt-2 text-[13px] text-[#182D4A] font-medium">
-            <span>
-              Halaman {pagination.page} dari {pagination.totalPages || 1}
-            </span>
-            <div className="flex items-center gap-2">
-              <button 
-                className="p-1.5 border border-[#071E3D]/20 rounded-md hover:bg-[#CC6B27]/10 hover:text-[#CC6B27] hover:border-[#CC6B27]/30 disabled:opacity-50 disabled:hover:bg-transparent disabled:hover:text-[#182D4A] disabled:hover:border-[#071E3D]/20 transition-all"
-                disabled={pagination.page === 1}
-                onClick={() => setPagination(prev => ({ ...prev, page: prev.page - 1 }))}
-              >
-                <ChevronLeft size={18}/>
-              </button>
-              <span className="px-4 py-1.5 font-bold bg-[#FAFAFA] border border-[#071E3D]/10 rounded-md text-[#071E3D]">
-                {pagination.page} / {pagination.totalPages || 1}
+          <div className="flex flex-col items-center justify-between gap-4 mt-4 text-[13px] font-medium text-[#182D4A] sm:flex-row">
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="flex items-center gap-2">
+                <span>Tampilkan</span>
+                <select
+                  value={pagination.limit}
+                  onChange={(e) => handleLimitChange(e.target.value)}
+                  className="rounded-lg border border-[#071E3D]/20 bg-[#FAFAFA] px-2.5 py-1 text-[13px] font-bold text-[#071E3D] outline-none transition-all focus:border-[#CC6B27] focus:bg-white"
+                >
+                  <option value={5}>5</option>
+                  <option value={10}>10</option>
+                  <option value={25}>25</option>
+                  <option value={50}>50</option>
+                </select>
+              </div>
+              <span>
+                Menampilkan {(pagination.page - 1) * pagination.limit + 1} -{" "}
+                {Math.min(pagination.page * pagination.limit, totalItems)} dari {totalItems} data
               </span>
-              <button 
-                className="p-1.5 border border-[#071E3D]/20 rounded-md hover:bg-[#CC6B27]/10 hover:text-[#CC6B27] hover:border-[#CC6B27]/30 disabled:opacity-50 disabled:hover:bg-transparent disabled:hover:text-[#182D4A] disabled:hover:border-[#071E3D]/20 transition-all"
-                disabled={pagination.page >= (pagination.totalPages || 1)}
-                onClick={() => setPagination(prev => ({ ...prev, page: prev.page + 1 }))}
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                className="flex h-8 w-8 items-center justify-center rounded-full border border-[#071E3D]/15 bg-white text-[#182D4A] transition-all hover:border-[#CC6B27]/40 hover:bg-[#CC6B27]/10 hover:text-[#CC6B27] disabled:opacity-40 disabled:pointer-events-none"
+                disabled={pagination.page === 1}
+                onClick={() => handlePageChange(pagination.page - 1)}
               >
-                <ChevronRight size={18}/>
+                <ChevronLeft size={16} />
+              </button>
+              {paginationItems.map((item, idx) =>
+                item === "..." ? (
+                  <span
+                    key={`dots-${idx}`}
+                    className="flex h-8 w-8 items-center justify-center text-[13px] font-bold text-[#182D4A]/60 select-none"
+                  >
+                    ...
+                  </span>
+                ) : (
+                  <button
+                    key={item}
+                    type="button"
+                    onClick={() => handlePageChange(item)}
+                    className={`flex h-8 w-8 items-center justify-center rounded-full text-[13px] font-bold transition-all ${
+                      pagination.page === item
+                        ? "bg-[#071E3D] text-white shadow-sm"
+                        : "border border-[#071E3D]/15 bg-white text-[#182D4A] hover:border-[#CC6B27]/40 hover:bg-[#CC6B27]/10 hover:text-[#CC6B27]"
+                    }`}
+                  >
+                    {item}
+                  </button>
+                )
+              )}
+              <button
+                type="button"
+                className="flex h-8 w-8 items-center justify-center rounded-full border border-[#071E3D]/15 bg-white text-[#182D4A] transition-all hover:border-[#CC6B27]/40 hover:bg-[#CC6B27]/10 hover:text-[#CC6B27] disabled:opacity-40 disabled:pointer-events-none"
+                disabled={pagination.page >= totalPages}
+                onClick={() => handlePageChange(pagination.page + 1)}
+              >
+                <ChevronRight size={16} />
               </button>
             </div>
           </div>

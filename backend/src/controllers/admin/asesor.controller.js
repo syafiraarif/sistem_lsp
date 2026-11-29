@@ -3,16 +3,25 @@ const { Op } = require("sequelize");
 const { User, ProfileAsesor, Role, Notifikasi, Skema } = require("../../models");
 const response = require("../../utils/response.util");
 
-// Pisahkan import service agar tidak error
 const { createUser, resetUserPassword } = require("../../services/account.service");
-const { sendAccountEmail } = require("../../services/email.service"); // <-- Ini yang benar
-const { createNotifikasi } = require("../../services/notifikasi.service"); // <-- Wajib ditambah
+const { sendAccountEmail } = require("../../services/email.service");
+const { createNotifikasi } = require("../../services/notifikasi.service");
 const sequelize = require("../../config/database");
 
+// Input manual asesor: simpan data saja (belum kirim email), kirim email via aksi klik tombol di tabel
 exports.createAsesor = async (req, res) => {
   const t = await sequelize.transaction();
   try {
     const { nik, email, no_hp, ...profile } = req.body;
+
+    const nikClean = String(nik || "").trim();
+    const emailClean = email ? String(email).trim().toLowerCase() : null;
+    const noHpClean = no_hp ? String(no_hp).trim().replace(/\D/g, "") : null;
+
+    if (!nikClean) {
+      await t.rollback();
+      return response.error(res, "NIK wajib diisi.", 400);
+    }
 
     let role = await Role.findOne({
       where: { role_name: "ASESOR" },
@@ -24,23 +33,109 @@ exports.createAsesor = async (req, res) => {
     }
 
     const { user } = await createUser({
-      username: nik,
-      email,
-      no_hp,
+      username: nikClean,
+      email: emailClean,
+      no_hp: noHpClean,
       id_role: role.id_role
     }, { transaction: t });
 
-    await ProfileAsesor.create({
+    const asesorProfile = await ProfileAsesor.create({
       id_user: user.id_user,
-      nik,
+      nik: nikClean,
       ...profile
     }, { transaction: t });
 
     await t.commit();
-    return response.success(res, "Asesor berhasil dibuat. Email belum dikirim.");
+    return response.success(
+      res,
+      "Asesor berhasil ditambahkan. Silakan klik tombol kirim email pada aksi untuk mengirim informasi akun.",
+      { id_asesor: asesorProfile.id_profile_asesor || asesorProfile.id, id_user: user.id_user }
+    );
 
   } catch (err) {
-    await t.rollback();
+    if (!t.finished) await t.rollback();
+    return response.error(res, err.message);
+  }
+};
+
+// Dipanggil saat admin klik tombol kirim email di baris Asesor (menerima id profile asesor atau id user)
+exports.sendAccountEmail = async (req, res) => {
+  const t = await sequelize.transaction();
+  try {
+    const targetId = req.params.id;
+
+    let asesor = await ProfileAsesor.findByPk(targetId, {
+      include: [{ model: User, as: "user" }],
+      transaction: t
+    });
+
+    let user = asesor ? asesor.user : null;
+
+    if (!user) {
+      user = await User.findByPk(targetId, { transaction: t });
+      if (user && !asesor) {
+        asesor = await ProfileAsesor.findOne({
+          where: { id_user: user.id_user },
+          transaction: t
+        });
+      }
+    }
+
+    if (!user) {
+      await t.rollback();
+      return response.error(res, "Data akun asesor tidak ditemukan", 404);
+    }
+
+    const emailTujuan = String(req.body?.email || user.email || "").trim().toLowerCase();
+    if (!emailTujuan) {
+      await t.rollback();
+      return response.error(res, "Email tujuan belum diisi. Silakan lengkapi email asesor terlebih dahulu.", 400);
+    }
+
+    if (user.email !== emailTujuan) {
+      await user.update({ email: emailTujuan }, { transaction: t });
+    }
+
+    // Generate ulang password agar kredensial yang dikirim valid untuk login
+    const rawPassword = await resetUserPassword(user, { transaction: t });
+    await t.commit();
+
+    let statusKirim = "terkirim";
+    let pesanNotif = `Informasi akun asesor berhasil dikirim ke email. Username: ${user.username}`;
+
+    try {
+      await sendAccountEmail(emailTujuan, user.username, rawPassword);
+    } catch (emailErr) {
+      console.error("Gagal mengirim email akun asesor:", emailErr.message);
+      statusKirim = "gagal";
+      pesanNotif = `Gagal mengirim email akun asesor (${emailErr.message}). Username: ${user.username}`;
+    }
+
+    try {
+      await createNotifikasi({
+        channel: "email",
+        tujuan: emailTujuan,
+        pesan: pesanNotif,
+        status_kirim: statusKirim,
+        ref_type: "akun",
+        ref_id: user.id_user
+      });
+    } catch (notifErr) {
+      console.error("Gagal mencatat notifikasi email asesor:", notifErr.message);
+    }
+
+    if (statusKirim === "gagal") {
+      return response.error(res, "Gagal mengirim email ke " + emailTujuan + ". Cek konfigurasi SMTP / log notifikasi.", 500);
+    }
+
+    return response.success(res, `Email informasi akun berhasil dikirim ke ${emailTujuan}`, {
+      id_user: user.id_user,
+      username: user.username,
+      email: emailTujuan,
+      email_status: statusKirim
+    });
+  } catch (err) {
+    if (!t.finished) await t.rollback();
     return response.error(res, err.message);
   }
 };
@@ -61,7 +156,7 @@ exports.downloadTemplate = async (req, res) => {
       "bidang_keahlian", "no_reg_asesor", "no_lisensi", "masa_berlaku", "status_asesor"
     ];
     const exampleData = [{
-      nik: "'3404012345678901", // Kutip tunggal mencegah Excel mengubah NIK jadi angka scientific
+      nik: "'3404012345678901",
       email: "asesor.contoh@gmail.com",
       no_hp: "081987654321",
       gelar_depan: "Dr.",
@@ -110,6 +205,7 @@ exports.downloadTemplate = async (req, res) => {
   }
 };
 
+// Import Excel tetap otomatis mengirim email ke semua akun di file Excel
 exports.importAsesorExcel = async (req, res) => {
   try {
     if (!req.file) return response.error(res, "File tidak ditemukan", 400);
@@ -141,7 +237,6 @@ exports.importAsesorExcel = async (req, res) => {
     for (const [index, row] of data.entries()) {
       const t = await sequelize.transaction();
       try {
-        // Membersihkan NIK jika terdapat kutip tunggal bawaan template
         let nikStr = row.nik ? String(row.nik).trim() : "";
         if (nikStr.startsWith("'")) nikStr = nikStr.substring(1); 
         
@@ -180,7 +275,6 @@ exports.importAsesorExcel = async (req, res) => {
           kelurahan_ktp: row.kelurahan_ktp || null,
           kode_pos_ktp: row.kode_pos_ktp || null,
           
-          // Sesuaikan dengan header excel baru (_domisili)
           alamat_domisili: row.alamat_domisili || null,
           rt_domisili: row.rt_domisili ? String(row.rt_domisili).substring(0,3) : null,
           rw_domisili: row.rw_domisili ? String(row.rw_domisili).substring(0,3) : null,
@@ -322,7 +416,6 @@ exports.delete = async (req, res) => {
       return response.error(res, "Asesor tidak ditemukan", 404);
     }
 
-    // PERBAIKAN: Cek status_asesor-nya langsung, bukan masa_berlaku-nya
     if (asesor.status_asesor === "aktif") {
       await t.rollback();
       return response.error(res, "Asesor berstatus AKTIF tidak bisa dihapus. Ubah status menjadi nonaktif terlebih dahulu.", 400);
@@ -356,19 +449,23 @@ exports.resetPassword = async (req, res) => {
 
     const rawPassword = await resetUserPassword(user);
 
+    let statusKirim = "terkirim";
+    let pesanNotif = `Password untuk NIK ${user.username} berhasil direset dan dikirim ke email.`;
+
     try {
-       await sendAccountEmail(user.email, user.username, rawPassword);
+      await sendAccountEmail(user.email, user.username, rawPassword);
     } catch (emailErr) {
-       console.error("Gagal mengirim email reset password:", emailErr);
+      console.error("Gagal mengirim email reset password:", emailErr);
+      statusKirim = "gagal";
+      pesanNotif = `Password untuk NIK ${user.username} berhasil direset, tetapi email gagal dikirim.`;
     }
 
     try {
-      const { createNotifikasi } = require("../../services/notifikasi.service"); 
       await createNotifikasi({
         channel: "email",
         tujuan: user.email || user.username,
-        pesan: `Password untuk NIK ${user.username} berhasil direset dan dikirim ke email.`,
-        status_kirim: "terkirim",
+        pesan: pesanNotif,
+        status_kirim: statusKirim,
         ref_type: "akun",
         ref_id: user.id_user
       });
@@ -376,9 +473,16 @@ exports.resetPassword = async (req, res) => {
       console.error("Gagal membuat notif reset password:", notifErr);
     }
 
-    return response.success(res, "Password berhasil direset dan dikirim ke email", {
-      username: user.username
-    });
+    return response.success(
+      res,
+      statusKirim === "terkirim"
+        ? "Password berhasil direset dan dikirim ke email"
+        : "Password berhasil direset, namun email gagal dikirim",
+      {
+        username: user.username,
+        email_status: statusKirim
+      }
+    );
 
   } catch (err) {
     return response.error(res, err.message);

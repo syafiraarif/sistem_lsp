@@ -49,7 +49,6 @@ exports.createTuk = async (req, res) => {
   }
 };
 
-// --- TAMBAHAN BARU: DOWNLOAD TEMPLATE EXCEL TUK ---
 exports.downloadTemplate = async (req, res) => {
   try {
     const headers = [
@@ -74,11 +73,11 @@ exports.downloadTemplate = async (req, res) => {
       {
         kode_tuk: "TUK-001",
         nama_tuk: "TUK Sewaktu Informatika Utama",
-        jenis_tuk: "sewaktu", // Pilihan: mandiri | sewaktu | tempat_kerja
+        jenis_tuk: "sewaktu",
         institusi_induk: "PT Teknologi Nusantara",
         nama_penanggung_jawab: "Budi Santoso, S.Kom.",
         email: "tuk.contoh@gmail.com",
-        telepon: "'081234567890", // Kutip tunggal agar angka 0 di depan tidak hilang di Excel
+        telepon: "'081234567890",
         alamat: "Jl. Kaliurang Km. 5 No. 45",
         provinsi: "DI Yogyakarta",
         kota: "Kabupaten Sleman",
