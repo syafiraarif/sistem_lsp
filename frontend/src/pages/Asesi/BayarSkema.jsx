@@ -8,7 +8,6 @@ import {
   ArrowLeft,
   BadgeCheck,
   CheckCircle,
-  ChevronRight,
   Clock,
   CreditCard,
   Loader2,
@@ -23,8 +22,30 @@ import {
 const API_BASE = import.meta.env.VITE_API_BASE || "http://localhost:3000/api";
 const APP_BASE = API_BASE.replace("/api", "");
 
+const normalizePaymentStatus = (status) => {
+  const value = String(status || "belum bayar")
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, "_");
+
+  if (["rejected", "ditolak"].includes(value)) return "ditolak";
+  if (["menunggu_validasi", "menunggu_persetujuan"].includes(value)) return "menunggu_validasi";
+  if (["unpaid", "belum_bayar"].includes(value)) return "belum bayar";
+  return value;
+};
+
+const formatMetodePembayaran = (value) => {
+  const labels = {
+    tunai: "Tunai",
+    transfer_rekening: "Transfer Rekening",
+    qris: "QRIS",
+    virtual_account: "Virtual Account",
+  };
+  return labels[value] || (value ? String(value).replaceAll("_", " ") : "Belum dipilih");
+};
+
 export default function BayarSkema() {
-  const { id_skema } = useParams();
+  const { id_skema, id_peserta } = useParams();
   const navigate = useNavigate();
   const token = localStorage.getItem("token");
   
@@ -44,6 +65,10 @@ export default function BayarSkema() {
   const [statusPembayaran, setStatusPembayaran] = useState("belum bayar");
   const [idPembayaran, setIdPembayaran] = useState(null);
   const [waktuBatas, setWaktuBatas] = useState(null);
+  const [nominalTerdaftar, setNominalTerdaftar] = useState(null);
+  const [buktiBayarTersimpan, setBuktiBayarTersimpan] = useState("");
+  const [catatanAdmin, setCatatanAdmin] = useState("");
+  const [waktuPembayaran, setWaktuPembayaran] = useState(null);
   const [error, setError] = useState("");
   
   const requestRunningRef = useRef(false);
@@ -53,7 +78,7 @@ export default function BayarSkema() {
   useEffect(() => {
     fetchData();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id_skema]);
+  }, [id_skema, id_peserta]);
 
   const fetchData = async () => {
     if (requestRunningRef.current) return;
@@ -61,33 +86,53 @@ export default function BayarSkema() {
       requestRunningRef.current = true;
       setLoading(true);
       setError("");
+
       if (!token) {
         navigate("/login");
         return;
       }
-      
-      const detailRes = await axios.get(`${API_BASE}/asesi/pembayaran/${id_skema}/detail`, { headers });
+
+      if (!id_peserta) {
+        setError("ID pendaftaran jadwal tidak ditemukan. Silakan kembali ke Skema Sertifikasi dan tekan Lakukan Pembayaran dari jadwal yang dipilih.");
+        return;
+      }
+
+      const participantQuery = `?id_peserta=${encodeURIComponent(id_peserta)}`;
+      const detailRes = await axios.get(`${API_BASE}/asesi/pembayaran/${id_skema}/detail${participantQuery}`, { headers });
       const detail = detailRes.data?.data || {};
-      
+
       setSkemaJudul(detail.skema || "-");
       setKodeSkema(detail.kode_skema || "-");
       setHarga(Number(detail.harga || 0));
       setTujuanTransfer(Array.isArray(detail.tujuan_transfer) ? detail.tujuan_transfer : []);
       setQris(detail.qris || null);
       setVirtualAccount(detail.virtual_account || null);
-      
-      const statusRes = await axios.get(`${API_BASE}/asesi/pembayaran/${id_skema}/status`, { headers });
+
+      const statusRes = await axios.get(`${API_BASE}/asesi/pembayaran/${id_skema}/status${participantQuery}`, { headers });
       const statusData = statusRes.data?.data || {};
-      
-      setStatusPembayaran(statusData.status || "belum bayar");
+      const normalizedStatus = normalizePaymentStatus(statusData.status);
+
+      setStatusPembayaran(normalizedStatus);
       setIdPembayaran(statusData.id_pembayaran || null);
       setWaktuBatas(statusData.waktu_batas || null);
+      setMetode(statusData.metode_pembayaran || "");
+      setJalurPembayaran(statusData.jalur_pembayaran || "");
+      setSelectedTujuan(statusData.id_tujuan_transfer ? String(statusData.id_tujuan_transfer) : "");
+      setNominalTerdaftar(statusData.nominal !== undefined && statusData.nominal !== null ? Number(statusData.nominal) : null);
+      setBuktiBayarTersimpan(statusData.bukti_bayar || "");
+      setCatatanAdmin(statusData.catatan_admin || "");
+      setWaktuPembayaran(statusData.waktu_pembayaran || null);
+      setBuktiBayar(null);
     } catch (err) {
       console.error(err);
       setError(err.response?.data?.message || "Gagal mengambil data pembayaran.");
       setStatusPembayaran("belum bayar");
       setIdPembayaran(null);
       setWaktuBatas(null);
+      setNominalTerdaftar(null);
+      setBuktiBayarTersimpan("");
+      setCatatanAdmin("");
+      setWaktuPembayaran(null);
     } finally {
       requestRunningRef.current = false;
       setLoading(false);
@@ -149,30 +194,53 @@ export default function BayarSkema() {
   };
 
   const handleSubmit = async () => {
-    const isWaiting = statusPembayaran === "pending" || statusPembayaran === "menunggu_validasi";
-    if (isWaiting) {
-      alert("Pembayaran sedang menunggu validasi admin.");
-      navigate("/asesi/jadwal-saya");
+    if (statusPembayaran === "menunggu_validasi" || statusPembayaran === "paid") {
       return;
     }
-    if (statusPembayaran === "paid") {
-      navigate("/asesi/jadwal-saya");
+
+    if (statusPembayaran === "pending") {
+      if (!idPembayaran) {
+        alert("Data transaksi belum ditemukan. Silakan refresh halaman.");
+        return;
+      }
+      if (!buktiBayar) {
+        alert("Pembayaran sudah dibuat. Silakan pilih dan unggah bukti pembayaran terlebih dahulu.");
+        return;
+      }
+
+      try {
+        setSubmitLoading(true);
+        const formData = new FormData();
+        formData.append("bukti_bayar", buktiBayar);
+        await axios.put(`${API_BASE}/asesi/pembayaran/${idPembayaran}/upload-bukti`, formData, {
+          headers: { Authorization: `Bearer ${token}`, "Content-Type": "multipart/form-data" },
+        });
+        alert("Bukti pembayaran berhasil dikirim. Pembayaran menunggu validasi Admin.");
+        await fetchData();
+      } catch (err) {
+        console.error(err);
+        alert(err.response?.data?.message || err.response?.data?.error || "Gagal mengunggah bukti pembayaran.");
+      } finally {
+        setSubmitLoading(false);
+      }
       return;
     }
+
     if (!validateSubmit()) return;
-    
+
     try {
       setSubmitLoading(true);
       const payload = {
-        id_skema,
+        id_skema: Number(id_skema),
+        id_peserta: Number(id_peserta),
         metode_pembayaran: metode,
         jalur_pembayaran: metode === "tunai" ? "tunai" : metode === "qris" ? "qris" : metode === "virtual_account" ? "virtual_account" : jalurPembayaran,
         id_tujuan_transfer: metode === "transfer_rekening" ? selectedTujuan : null,
       };
-      
+
       const submitRes = await axios.post(`${API_BASE}/asesi/pembayaran/submit`, payload, { headers });
       const newIdPembayaran = submitRes.data?.data?.id_pembayaran;
-      
+
       if (buktiBayar && newIdPembayaran) {
         const formData = new FormData();
         formData.append("bukti_bayar", buktiBayar);
@@ -180,8 +248,11 @@ export default function BayarSkema() {
           headers: { Authorization: `Bearer ${token}`, "Content-Type": "multipart/form-data" },
         });
       }
-      alert("Pembayaran berhasil diajukan. Menunggu validasi admin.");
-      navigate("/asesi/jadwal-saya");
+
+      alert(metode === "tunai"
+        ? "Pengajuan pembayaran tunai berhasil dibuat. Menunggu validasi Admin."
+        : "Pembayaran berhasil diajukan. Menunggu validasi Admin.");
+      await fetchData();
     } catch (err) {
       console.error(err);
       alert(err.response?.data?.message || err.response?.data?.error || "Gagal mengajukan pembayaran.");
@@ -200,8 +271,8 @@ export default function BayarSkema() {
       iconBg: "bg-slate-200 text-slate-500"
     },
     pending: {
-      title: "Belum Upload Bukti",
-      desc: "Pembayaran dibuat. Silakan upload bukti bayar.",
+      title: "Menunggu Bukti Pembayaran",
+      desc: "Metode pembayaran sudah dipilih. Silakan unggah bukti transaksi agar Admin dapat memvalidasi pembayaran.",
       className: "bg-amber-50 border-amber-200",
       textColor: "text-amber-800",
       icon: <Clock size={20} />,
@@ -209,7 +280,7 @@ export default function BayarSkema() {
     },
     menunggu_validasi: {
       title: "Menunggu Validasi Admin",
-      desc: "Bukti pembayaran sudah dikirim. APL01 akan terbuka setelah admin memvalidasi.",
+      desc: "Bukti pembayaran sudah dikirim. Rincian transaksi tetap dapat dilihat, tetapi metode dan bukti tidak dapat diubah selama proses validasi.",
       className: "bg-blue-50 border-blue-200",
       textColor: "text-blue-800",
       icon: <Clock size={20} />,
@@ -234,6 +305,17 @@ export default function BayarSkema() {
   };
 
   const currentStatus = statusView[statusPembayaran] || statusView["belum bayar"];
+  const isWaitingValidation = statusPembayaran === "menunggu_validasi";
+  const isPaid = statusPembayaran === "paid";
+  const isPaymentPendingProof = statusPembayaran === "pending";
+  const isReadOnly = isWaitingValidation || isPaid;
+  const canChooseMethod = statusPembayaran === "belum bayar" || statusPembayaran === "ditolak";
+  const registeredAmount = nominalTerdaftar !== null ? nominalTerdaftar : harga;
+  const uploadedProofUrl = buktiBayarTersimpan
+    ? (/^https?:\/\//i.test(buktiBayarTersimpan)
+      ? buktiBayarTersimpan
+      : `${APP_BASE}/${String(buktiBayarTersimpan).replace(/^\/+/, "")}`)
+    : "";
 
   if (loading) {
     return <LoadingScreen />;
@@ -242,125 +324,138 @@ export default function BayarSkema() {
   return (
     <div className="min-h-screen bg-[#FAFAFA] flex">
       <SidebarAsesi isOpen={isOpen} setIsOpen={setIsOpen} />
-      
-      {/* PENAMBAHAN min-w-0 AGAR GRID/FLEX BISA MENYUSUT */}
+
       <main className="flex-1 p-4 md:p-6 lg:p-8 transition-all duration-300 overflow-x-hidden min-w-0">
         <div className="mx-auto w-full max-w-[1500px] space-y-6">
-          
-          {/* HEADER SECTION (Menyamakan APL01 & APL02) */}
-          <section className="relative overflow-hidden rounded-xl border border-[#071E3D]/10 bg-white shadow-sm p-6 lg:p-8 min-w-0 w-full">
-            <div className="absolute right-0 top-0 h-72 w-72 translate-x-1/3 -translate-y-1/2 rounded-full bg-[#CC6B27]/10 blur-3xl" />
-            <div className="relative z-10 grid grid-cols-1 lg:grid-cols-[1fr_auto] gap-6 items-center w-full min-w-0">
-              
-              <div className="min-w-0 w-full">
-                <h1 className="text-3xl lg:text-4xl font-black leading-tight text-[#071E3D] break-words">
+          {/* HEADER HALAMAN */}
+          <section className="rounded-xl border border-[#071E3D]/10 bg-white p-6 shadow-sm md:p-8">
+            <div className="flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
+              <div className="min-w-0">
+                <p className="text-[10px] font-black uppercase tracking-[0.18em] text-[#CC6B27]">Pembayaran Sertifikasi</p>
+                <h1 className="mt-1 break-words text-2xl font-black leading-tight text-[#071E3D] md:text-3xl">
                   Pembayaran <span className="text-[#CC6B27]">Skema Sertifikasi</span>
                 </h1>
-                <p className="mt-2 text-[14px] font-medium text-[#182D4A]/70 max-w-2xl break-words whitespace-normal">
-                  Selesaikan pembayaran Anda. Pilih metode pembayaran yang tersedia, unggah bukti transfer yang valid, dan tunggu konfirmasi dari pihak admin LSP.
+                <p className="mt-2 max-w-3xl text-[13px] font-medium leading-relaxed text-[#182D4A]/70">
+                  Ikuti langkah pembayaran berikut, unggah bukti transaksi, lalu pantau proses validasi oleh Admin LSP.
                 </p>
-                <div className="mt-6 flex flex-wrap gap-3">
-                  <button
-                    type="button"
-                    onClick={fetchData}
-                    disabled={loading}
-                    className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#CC6B27] px-5 py-2.5 text-[13px] font-bold text-white shadow-sm transition-all hover:bg-[#a8561f] disabled:opacity-50"
-                  >
-                    {loading ? <Loader2 size={16} className="animate-spin" /> : <RefreshCcw size={16} />}
-                    Refresh
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => navigate("/asesi/jadwal-saya")}
-                    className="inline-flex items-center justify-center gap-2 rounded-lg border border-[#071E3D]/20 bg-white px-5 py-2.5 text-[13px] font-bold text-[#071E3D] shadow-sm transition-all hover:bg-[#071E3D]/5"
-                  >
-                    <ArrowLeft size={16} /> Jadwal Saya
-                  </button>
-                </div>
               </div>
-
-              {/* Box Total Harga Kanan */}
-              <div className="relative overflow-hidden rounded-xl bg-[#071E3D] p-5 w-full lg:w-[320px] xl:w-[360px] shrink-0 border border-[#071E3D]/10">
-                <div className="absolute -right-10 -top-10 h-32 w-32 rounded-full bg-[#CC6B27]/30 blur-2xl" />
-                <div className="relative z-10">
-                  <p className="text-[10px] font-bold uppercase tracking-widest text-white/60 mb-1">Total Pembayaran</p>
-                  <h2 className="text-3xl font-black text-white">{formatRupiah(harga)}</h2>
-                  <p className="text-[12px] font-medium text-white/70 mt-2 line-clamp-2 leading-relaxed">
-                    {kodeSkema} - {skemaJudul}
-                  </p>
-                  
-                  <div className="grid grid-cols-2 gap-2 mt-5">
-                    <div className="bg-white/10 border border-white/5 rounded-lg p-2.5">
-                      <p className="text-[9px] font-bold text-white/50 uppercase">ID Skema</p>
-                      <p className="text-sm font-black text-white mt-0.5 truncate">{id_skema || "-"}</p>
-                    </div>
-                    <div className="bg-white/10 border border-white/5 rounded-lg p-2.5">
-                      <p className="text-[9px] font-bold text-white/50 uppercase">ID Bayar</p>
-                      <p className="text-sm font-black text-[#CC6B27] mt-0.5 truncate">{idPembayaran || "-"}</p>
-                    </div>
-                  </div>
-                </div>
+              <div className="flex shrink-0 flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={fetchData}
+                  disabled={loading}
+                  className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#CC6B27] px-4 py-2.5 text-[12px] font-bold text-white shadow-sm transition-colors hover:bg-[#a8561f] disabled:opacity-50"
+                >
+                  {loading ? <Loader2 size={15} className="animate-spin" /> : <RefreshCcw size={15} />}
+                  Refresh
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigate("/asesi/jadwal-saya")}
+                  className="inline-flex items-center justify-center gap-2 rounded-lg border border-[#071E3D]/15 bg-white px-4 py-2.5 text-[12px] font-bold text-[#071E3D] transition-colors hover:bg-[#071E3D]/5"
+                >
+                  <ArrowLeft size={15} /> Jadwal Saya
+                </button>
               </div>
-
             </div>
           </section>
 
           {error && <ErrorAlert message={error} onRetry={fetchData} />}
 
-          {/* MAIN GRID */}
-          <div className="grid grid-cols-1 lg:grid-cols-[1fr_280px] xl:grid-cols-[1fr_320px] gap-6 items-start w-full min-w-0">
-            
-            {/* KIRI - METODE & UPLOAD */}
-            <section className="space-y-6 min-w-0 w-full">
-              
-              <div className="bg-white rounded-xl border border-[#071E3D]/10 shadow-sm p-5 md:p-6 w-full min-w-0">
-                
-                {/* Status Box */}
-                <div className={`rounded-xl border p-4 flex flex-col sm:flex-row sm:items-start gap-4 mb-6 w-full min-w-0 ${currentStatus.className}`}>
-                  <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${currentStatus.iconBg}`}>
-                    {currentStatus.icon}
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <h3 className={`font-black text-[14px] ${currentStatus.textColor}`}>{currentStatus.title}</h3>
-                    <p className={`text-[12px] font-medium mt-1 leading-relaxed ${currentStatus.textColor} opacity-80`}>
-                      {currentStatus.desc}
-                    </p>
-                    {waktuBatas && (
-                      <p className={`text-[11px] font-bold mt-2 ${currentStatus.textColor}`}>
-                        Batas waktu: {formatTanggal(waktuBatas)}
-                      </p>
-                    )}
-                  </div>
+          {/* RINGKASAN PEMBAYARAN - FULL WIDTH DI BAGIAN ATAS */}
+          <section className="w-full overflow-hidden rounded-xl border border-[#071E3D]/10 bg-white shadow-sm">
+            <div className="flex flex-col gap-1 border-b-4 border-[#CC6B27] bg-[#071E3D] px-5 py-4 text-white md:px-6">
+              <div className="flex items-center gap-2">
+                <CreditCard size={18} className="text-[#CC6B27]" />
+                <h2 className="text-[14px] font-black uppercase tracking-wide">Ringkasan Pembayaran</h2>
+              </div>
+              <p className="text-[11px] font-medium text-white/65">Periksa kembali rincian tagihan sebelum mengirim bukti pembayaran.</p>
+            </div>
+
+            <div className="p-5 md:p-6">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                <SummaryTile label="Skema Sertifikasi" value={skemaJudul || "-"} />
+                <SummaryTile label="Kode Skema" value={kodeSkema || "-"} />
+                <SummaryTile label="Metode Pembayaran" value={formatMetodePembayaran(metode)} />
+                <SummaryTile label="Status Pembayaran" value={currentStatus.title} status={statusPembayaran} />
+              </div>
+
+              <div className="mt-4 flex flex-col gap-2 rounded-xl border border-[#CC6B27]/20 bg-[#CC6B27]/5 p-4 sm:flex-row sm:items-center sm:justify-between md:px-5">
+                <div>
+                  <p className="text-[10px] font-black uppercase tracking-widest text-[#182D4A]/55">Total yang harus dibayar</p>
+                  <p className="mt-1 text-[12px] font-medium text-[#182D4A]/70">{isPaid ? "Nominal pembayaran yang telah disetujui." : isWaitingValidation ? "Nominal yang sedang diperiksa oleh Admin LSP." : "Pastikan nominal pembayaran sesuai dengan tagihan."}</p>
                 </div>
+                <p className="whitespace-nowrap text-2xl font-black text-[#CC6B27] md:text-[28px]">{formatRupiah(registeredAmount)}</p>
+              </div>
+            </div>
+          </section>
 
-                {statusPembayaran !== "paid" && statusPembayaran !== "menunggu_validasi" && (
-                  <div className="space-y-6">
-                    
-                    {/* STEP 1 */}
-                    <PaymentStep number="1" title="Pilih Metode Pembayaran">
-                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 w-full min-w-0">
-                        <ChoiceButton active={metode === "tunai"} icon={<Wallet size={20} />} title="Tunai" desc="Bayar langsung" onClick={() => handleMetode("tunai")} />
-                        <ChoiceButton active={metode === "transfer_rekening"} icon={<CreditCard size={20} />} title="Transfer" desc="Bank / E-wallet" onClick={() => handleMetode("transfer_rekening")} />
-                        <ChoiceButton active={metode === "qris"} icon={<QrCode size={20} />} title="QRIS" desc="Scan Kode QR" onClick={() => handleMetode("qris")} />
-                        <ChoiceButton active={metode === "virtual_account"} icon={<BadgeCheck size={20} />} title="VA" desc="Virtual Account" onClick={() => handleMetode("virtual_account")} />
-                      </div>
-                    </PaymentStep>
+          {/* FORM PEMBAYARAN + ALUR VALIDASI DALAM SATU CARD */}
+          <section className="w-full overflow-hidden rounded-xl border border-[#071E3D]/10 bg-white shadow-sm">
+            <div className="border-b-4 border-[#CC6B27] bg-[#071E3D] px-5 py-4 text-white md:px-6">
+              <div className="flex items-center gap-2">
+                <Wallet size={18} className="text-[#CC6B27]" />
+                <h2 className="text-[14px] font-black uppercase tracking-wide">Form Pembayaran</h2>
+              </div>
+              <p className="mt-1 text-[11px] font-medium text-white/65">Selesaikan pembayaran secara berurutan agar proses validasi berjalan lancar.</p>
+            </div>
 
-                    {/* STEP 2 - CONDITIONAL */}
-                    {metode === "transfer_rekening" && (
-                      <PaymentStep number="2" title="Pilih Jalur & Tujuan Transfer">
-                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4">
+            <div className="space-y-7 p-5 md:p-6 lg:p-7">
+              {/* STATUS PEMBAYARAN */}
+              <div className={`flex w-full min-w-0 flex-col gap-3 rounded-xl border p-4 sm:flex-row sm:items-start ${currentStatus.className}`}>
+                <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-lg ${currentStatus.iconBg}`}>
+                  {currentStatus.icon}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <h3 className={`text-[14px] font-black ${currentStatus.textColor}`}>{currentStatus.title}</h3>
+                  <p className={`mt-1 text-[12px] font-medium leading-relaxed opacity-85 ${currentStatus.textColor}`}>{currentStatus.desc}</p>
+                  {waktuBatas && (
+                    <p className={`mt-2 text-[11px] font-bold ${currentStatus.textColor}`}>
+                      Batas waktu: {formatTanggal(waktuBatas)}
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              {/* METODE PEMBAYARAN DAN RINCIAN TRANSAKSI */}
+              <div className="space-y-6">
+                {canChooseMethod && (
+                  <PaymentStep number="1" title={statusPembayaran === "ditolak" ? "Pilih Metode Pembayaran Ulang" : "Pilih Metode Pembayaran"}>
+                    <div className="grid w-full min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                      <ChoiceButton active={metode === "tunai"} icon={<Wallet size={20} />} title="Tunai" desc="Bayar langsung" onClick={() => handleMetode("tunai")} />
+                      <ChoiceButton active={metode === "transfer_rekening"} icon={<CreditCard size={20} />} title="Transfer" desc="Bank / E-wallet" onClick={() => handleMetode("transfer_rekening")} />
+                      <ChoiceButton active={metode === "qris"} icon={<QrCode size={20} />} title="QRIS" desc="Scan kode QR" onClick={() => handleMetode("qris")} />
+                      <ChoiceButton active={metode === "virtual_account"} icon={<BadgeCheck size={20} />} title="Virtual Account" desc="Pembayaran melalui VA" onClick={() => handleMetode("virtual_account")} />
+                    </div>
+                  </PaymentStep>
+                )}
+
+                {metode && (
+                  <PaymentStep number={canChooseMethod ? "2" : "1"} title={isReadOnly ? "Rincian Metode Pembayaran" : "Detail Pembayaran"}>
+                    <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                      <PaymentBox label="Metode Pembayaran" value={formatMetodePembayaran(metode)} highlight />
+                      {metode === "transfer_rekening" && (
+                        <>
+                          <PaymentBox label="Jalur Pembayaran" value={jalurPembayaran ? jalurPembayaran.replaceAll("-", " ").toUpperCase() : "Belum dipilih"} />
+                          <PaymentBox label="Tujuan Transfer" value={selectedTujuanData ? `${selectedTujuanData.nama_bank} - ${selectedTujuanData.nomor_rekening}` : "Tujuan transfer tersimpan tidak tersedia"} subValue={selectedTujuanData ? `a.n ${selectedTujuanData.atas_nama}` : "Hubungi Admin LSP jika membutuhkan rincian rekening."} />
+                        </>
+                      )}
+                    </div>
+
+                    {metode === "transfer_rekening" && canChooseMethod && (
+                      <>
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                           {["m-banking", "atm", "e-wallet"].map((item) => (
                             <ChoiceButton key={item} active={jalurPembayaran === item} title={item.replace("-", " ")} desc="Pilih jalur ini" onClick={() => setJalurPembayaran(item)} small />
                           ))}
                         </div>
                         {jalurPembayaran && (
-                          <div className="w-full min-w-0">
-                            <label className="block text-[11px] font-bold uppercase tracking-wide text-[#071E3D] mb-1.5">Tujuan Pembayaran</label>
+                          <div className="mt-4 w-full min-w-0">
+                            <label className="mb-1.5 block text-[11px] font-bold uppercase tracking-wide text-[#071E3D]">Tujuan Pembayaran</label>
                             <select
                               value={selectedTujuan}
                               onChange={(e) => setSelectedTujuan(e.target.value)}
-                              className="w-full px-4 py-3 bg-[#FAFAFA] border border-[#071E3D]/20 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#CC6B27]/10 focus:border-[#CC6B27] transition-all text-[13px] text-[#071E3D] font-semibold appearance-none"
+                              className="w-full appearance-none rounded-lg border border-[#071E3D]/20 bg-[#FAFAFA] px-4 py-3 text-[13px] font-semibold text-[#071E3D] transition-all focus:border-[#CC6B27] focus:outline-none focus:ring-2 focus:ring-[#CC6B27]/10"
                             >
                               <option value="">-- Pilih tujuan pembayaran --</option>
                               {tujuanTransfer.map((item) => (
@@ -374,125 +469,201 @@ export default function BayarSkema() {
                         {selectedTujuanData && (
                           <PaymentBox label="Tujuan Transfer Terpilih" value={`${selectedTujuanData.nama_bank} - ${selectedTujuanData.nomor_rekening}`} subValue={`a.n ${selectedTujuanData.atas_nama}`} />
                         )}
-                      </PaymentStep>
+                      </>
                     )}
 
                     {metode === "qris" && (
-                      <PaymentStep number="2" title="Scan QRIS">
-                        <div className="rounded-xl border border-[#071E3D]/10 bg-[#FAFAFA] p-6 text-center w-full min-w-0">
-                          <div className="bg-white p-3 rounded-lg border border-slate-200 inline-block shadow-sm">
-                            <img
-                              src={`${APP_BASE}${qris?.image_url || "/uploads/qris/qris.png"}`}
-                              alt="QRIS"
-                              className="mx-auto max-h-64 object-contain"
-                              onError={(e) => { e.currentTarget.style.display = "none"; }}
-                            />
-                          </div>
-                          <p className="mt-4 text-[13px] font-medium text-[#182D4A]/60">Scan QRIS di atas dengan aplikasi E-Wallet atau M-Banking Anda, lalu unggah bukti pembayarannya.</p>
+                      <div className="rounded-xl border border-[#071E3D]/10 bg-[#FAFAFA] p-5 text-center md:p-6">
+                        <div className="inline-block rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
+                          <img
+                            src={`${APP_BASE}${qris?.image_url || "/uploads/qris/qris.png"}`}
+                            alt="QRIS"
+                            className="mx-auto max-h-64 object-contain"
+                            onError={(e) => { e.currentTarget.style.display = "none"; }}
+                          />
                         </div>
-                      </PaymentStep>
+                        <p className="mx-auto mt-4 max-w-2xl text-[12px] font-medium leading-relaxed text-[#182D4A]/65">
+                          {isReadOnly ? "Kode QR yang digunakan pada transaksi ini." : "Buka aplikasi mobile banking atau e-wallet, scan kode QR di atas, lalu bayar sesuai nominal tagihan."}
+                        </p>
+                      </div>
                     )}
 
                     {metode === "virtual_account" && (
-                      <PaymentStep number="2" title="Detail Virtual Account">
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 w-full min-w-0">
-                          <PaymentBox label="Nomor Virtual Account" value={virtualAccount?.nomor_va || "-"} highlight />
-                          <PaymentBox label="Atas Nama" value={virtualAccount?.atas_nama || "LSP Terdaftar"} />
-                        </div>
-                      </PaymentStep>
+                      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                        <PaymentBox label="Nomor Virtual Account" value={virtualAccount?.nomor_va || "-"} highlight />
+                        <PaymentBox label="Atas Nama" value={virtualAccount?.atas_nama || "LSP Terdaftar"} />
+                      </div>
                     )}
 
                     {metode === "tunai" && (
-                      <PaymentStep number="2" title="Instruksi Pembayaran Tunai">
-                        <div className="rounded-xl border border-amber-200 bg-amber-50 p-5 w-full min-w-0">
-                          <div className="flex gap-3">
-                            <Info size={20} className="text-amber-600 shrink-0" />
-                            <p className="text-[13px] font-medium text-amber-800 leading-relaxed">
-                              Silakan ajukan pembayaran tunai di bawah ini. Anda dapat membayar langsung secara tunai ke pihak admin / panitia di lokasi (TUK). Admin akan memvalidasi form ini setelah uang tunai diterima.
-                            </p>
-                          </div>
+                      <div className="rounded-xl border border-amber-200 bg-amber-50 p-5">
+                        <div className="flex gap-3">
+                          <Info size={20} className="shrink-0 text-amber-600" />
+                          <p className="text-[12px] font-medium leading-relaxed text-amber-800">
+                            Silakan lakukan pembayaran tunai kepada Admin atau panitia di lokasi TUK. Status validasi akan diperbarui setelah Admin memeriksa pembayaran.
+                          </p>
                         </div>
-                      </PaymentStep>
+                      </div>
                     )}
 
-                    {/* STEP 3 - UPLOAD */}
-                    {["transfer_rekening", "qris", "virtual_account"].includes(metode) && (
-                      <PaymentStep number="3" title="Unggah Bukti Pembayaran">
-                        <label className="flex flex-col items-center justify-center rounded-xl border border-dashed border-[#071E3D]/20 bg-[#FAFAFA] p-6 cursor-pointer hover:border-[#CC6B27] hover:bg-[#CC6B27]/5 transition-all text-center group w-full min-w-0">
-                          <UploadCloud size={28} className="text-[#CC6B27] mb-2 group-hover:scale-110 transition-transform" />
-                          <span className="text-[13px] font-bold text-[#071E3D] truncate w-full px-2">
-                            {buktiBayar ? "File Siap Diunggah" : "Klik untuk pilih file bukti pembayaran"}
-                          </span>
-                          <span className="text-[11px] text-[#182D4A]/50 mt-1 truncate w-full px-2">
-                            {buktiBayar ? buktiBayar.name : "Format didukung: JPG, PNG, JPEG, atau PDF. Maksimal 3 MB."}
-                          </span>
-                          <input type="file" accept="image/png,image/jpeg,image/jpg,application/pdf" className="hidden" onChange={handleBuktiChange} />
-                        </label>
-                      </PaymentStep>
+                    {waktuPembayaran && (
+                      <p className="mt-3 text-[11px] font-medium text-[#182D4A]/60">Waktu pengajuan: {formatTanggal(waktuPembayaran)}</p>
                     )}
+                  </PaymentStep>
+                )}
 
+                {canChooseMethod && metode === "tunai" && (
+                  <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-[12px] font-medium leading-relaxed text-amber-800">
+                    Setelah pengajuan dikirim, pembayaran tunai akan langsung masuk ke tahap validasi Admin.
                   </div>
                 )}
-                
-                {/* ACTION BUTTON */}
-                <div className="mt-6 pt-6 border-t border-[#071E3D]/10">
+
+                {((canChooseMethod || isPaymentPendingProof) && ["transfer_rekening", "qris", "virtual_account"].includes(metode)) && (
+                  <PaymentStep number={canChooseMethod ? "3" : "2"} title="Unggah Bukti Pembayaran">
+                    <label className="group flex w-full min-w-0 cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-[#071E3D]/20 bg-[#FAFAFA] p-6 text-center transition-colors hover:border-[#CC6B27] hover:bg-[#CC6B27]/5">
+                      <UploadCloud size={28} className="mb-2 text-[#CC6B27] transition-transform group-hover:scale-110" />
+                      <span className="w-full truncate px-2 text-[13px] font-bold text-[#071E3D]">
+                        {buktiBayar ? "File Siap Diunggah" : "Pilih file bukti pembayaran"}
+                      </span>
+                      <span className="mt-1 w-full truncate px-2 text-[11px] text-[#182D4A]/55">
+                        {buktiBayar ? buktiBayar.name : "JPG, PNG, JPEG, atau PDF · Maksimal 3 MB"}
+                      </span>
+                      <input type="file" accept="image/png,image/jpeg,image/jpg,application/pdf" className="hidden" onChange={handleBuktiChange} />
+                    </label>
+                    {isPaymentPendingProof && (
+                      <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-[11px] font-medium leading-relaxed text-amber-800">
+                        Transaksi sudah dibuat, tetapi bukti pembayaran belum terkirim. Unggah bukti di sini untuk melanjutkan ke validasi Admin.
+                      </p>
+                    )}
+                  </PaymentStep>
+                )}
+
+                {isReadOnly && buktiBayarTersimpan && uploadedProofUrl && (
+                  <div className="rounded-xl border border-[#071E3D]/10 bg-[#FAFAFA] p-4">
+                    <p className="text-[10px] font-black uppercase tracking-wider text-[#182D4A]/55">Bukti Pembayaran Terkirim</p>
+                    <a href={uploadedProofUrl} target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-2 text-[12px] font-bold text-[#CC6B27] underline underline-offset-2 hover:text-[#a8561f]">
+                      <UploadCloud size={15} /> Lihat Bukti Pembayaran
+                    </a>
+                  </div>
+                )}
+              </div>
+
+              {/* ALUR VALIDASI DIGABUNG DALAM CARD FORM */}
+              <div className="rounded-xl border border-[#071E3D]/10 bg-[#FAFAFA] p-4 md:p-5">
+                <div className="mb-4 flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+                  <div>
+                    <h3 className="flex items-center gap-2 text-[13px] font-black text-[#071E3D]">
+                      <ShieldCheck size={17} className="text-[#CC6B27]" />
+                      Alur Pembayaran dan Validasi
+                    </h3>
+                    <p className="mt-1 text-[11px] font-medium text-[#182D4A]/60">Ikuti tahapan berikut sampai akses asesmen dibuka.</p>
+                  </div>
+                  <span className="mt-1 inline-flex w-fit rounded-full border border-[#071E3D]/10 bg-white px-3 py-1 text-[10px] font-bold uppercase tracking-wide text-[#182D4A]/65 sm:mt-0">
+                    {isPaid ? "Selesai" : isWaitingValidation ? "Tahap 3 dari 4" : isPaymentPendingProof ? "Tahap 2 dari 4" : statusPembayaran === "ditolak" ? "Perlu perbaikan" : "Tahap 1 dari 4"}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                  <ValidationStep
+                    number="1"
+                    title="Pilih metode"
+                    description="Tentukan cara pembayaran yang akan digunakan."
+                    state={metode ? "done" : "current"}
+                  />
+                  <ValidationStep
+                    number="2"
+                    title="Bayar dan unggah bukti"
+                    description="Lakukan pembayaran, lalu kirim bukti transaksi."
+                    state={isPaid || isWaitingValidation ? "done" : isPaymentPendingProof || statusPembayaran === "ditolak" ? "current" : metode ? "current" : "waiting"}
+                  />
+                  <ValidationStep
+                    number="3"
+                    title="Validasi Admin"
+                    description="Admin LSP memeriksa bukti pembayaran Anda."
+                    state={isPaid ? "done" : isWaitingValidation ? "current" : statusPembayaran === "ditolak" ? "rejected" : "waiting"}
+                  />
+                  <ValidationStep
+                    number="4"
+                    title="Akses asesmen"
+                    description="APL.01 terbuka setelah pembayaran disetujui."
+                    state={isPaid ? "done" : "waiting"}
+                  />
+                </div>
+
+                {statusPembayaran === "ditolak" && (
+                  <div className="mt-4 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-[11px] font-medium leading-relaxed text-red-700">
+                    <AlertCircle size={16} className="mt-0.5 shrink-0" />
+                    Pembayaran sebelumnya ditolak. Periksa kembali bukti pembayaran dan ajukan ulang.
+                  </div>
+                )}
+                {isWaitingValidation && (
+                  <div className="mt-4 flex items-start gap-2 rounded-lg border border-blue-200 bg-blue-50 p-3 text-[11px] font-medium leading-relaxed text-blue-800">
+                    <Clock size={16} className="mt-0.5 shrink-0" />
+                    Bukti pembayaran sudah dikirim. Kamu tetap dapat melihat nominal, metode, dan bukti transaksi di halaman ini. Perubahan pembayaran dinonaktifkan sampai Admin LSP menyelesaikan validasi. Menu Asesmen akan terbuka setelah status berubah menjadi Diterima.
+                  </div>
+                )}
+                {catatanAdmin && statusPembayaran === "ditolak" && (
+                  <div className="mt-4 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-[11px] font-medium leading-relaxed text-red-700">
+                    <AlertCircle size={16} className="mt-0.5 shrink-0" />
+                    <span><strong>Catatan Admin:</strong> {catatanAdmin}</span>
+                  </div>
+                )}
+                {statusPembayaran === "paid" && (
+                  <div className="mt-4 flex items-start gap-2 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-[11px] font-medium leading-relaxed text-emerald-800">
+                    <CheckCircle size={16} className="mt-0.5 shrink-0" />
+                    Pembayaran telah disetujui. Anda sudah dapat melanjutkan tahapan asesmen melalui menu Asesmen.
+                  </div>
+                )}
+              </div>
+
+              {/* TOMBOL AKSI MENYESUAIKAN STATUS PEMBAYARAN */}
+              <div className="flex flex-col gap-3 border-t border-[#071E3D]/10 pt-5 sm:flex-row sm:items-center sm:justify-between">
+                <p className="max-w-2xl text-[11px] font-medium leading-relaxed text-[#182D4A]/60">
+                  {isWaitingValidation
+                    ? "Tidak ada tindakan yang perlu dilakukan. Silakan pantau status validasi pembayaran di halaman ini."
+                    : isPaid
+                      ? "Pembayaran sudah disetujui. Kamu dapat melanjutkan tahapan asesmen."
+                      : isPaymentPendingProof
+                        ? "Unggah bukti transaksi agar pembayaran dapat diperiksa oleh Admin LSP."
+                        : "Pastikan metode, nominal, dan bukti pembayaran sudah benar sebelum mengirim pengajuan."}
+                </p>
+
+                {isWaitingValidation ? (
+                  <div className="inline-flex w-full shrink-0 items-center justify-center gap-2 rounded-lg border border-blue-200 bg-blue-50 px-6 py-3.5 text-[12px] font-bold text-blue-700 sm:w-auto">
+                    <Clock size={16} /> Menunggu Validasi Admin
+                  </div>
+                ) : isPaid ? (
+                  <button
+                    type="button"
+                    onClick={() => navigate("/asesi/jadwal-saya")}
+                    className="inline-flex w-full shrink-0 items-center justify-center gap-2 rounded-lg bg-emerald-600 px-6 py-3.5 text-[12px] font-bold uppercase tracking-wide text-white shadow-sm transition-colors hover:bg-emerald-700 sm:w-auto"
+                  >
+                    <CheckCircle size={16} /> Lanjut ke Asesmen
+                  </button>
+                ) : (
                   <button
                     type="button"
                     onClick={handleSubmit}
-                    disabled={submitLoading || statusPembayaran === "pending" || statusPembayaran === "menunggu_validasi" || statusPembayaran === "paid"}
-                    className={`w-full py-3.5 rounded-lg font-bold text-[13px] uppercase tracking-wide flex items-center justify-center gap-2 transition-all shadow-sm ${
-                      submitLoading || statusPembayaran === "pending" || statusPembayaran === "menunggu_validasi" || statusPembayaran === "paid" 
-                        ? "bg-slate-200 text-slate-500 cursor-not-allowed" 
-                        : "bg-[#CC6B27] text-white hover:bg-[#a8561f] shadow-[#CC6B27]/20"
+                    disabled={submitLoading || !metode || (isPaymentPendingProof && !buktiBayar)}
+                    className={`inline-flex w-full shrink-0 items-center justify-center gap-2 rounded-lg px-6 py-3.5 text-[12px] font-bold uppercase tracking-wide shadow-sm transition-colors sm:w-auto ${
+                      submitLoading || !metode || (isPaymentPendingProof && !buktiBayar)
+                        ? "cursor-not-allowed bg-slate-200 text-slate-500"
+                        : "bg-[#CC6B27] text-white shadow-[#CC6B27]/20 hover:bg-[#a8561f]"
                     }`}
                   >
-                    {submitLoading ? <Loader2 size={16} className="animate-spin" /> : statusPembayaran === "paid" ? <CheckCircle size={16} /> : <UploadCloud size={16} />}
-                    {statusPembayaran === "paid" ? "Pembayaran Diterima" : statusPembayaran === "pending" || statusPembayaran === "menunggu_validasi" ? "Menunggu Validasi" : submitLoading ? "Mengajukan..." : "Ajukan Pembayaran"}
+                    {submitLoading ? <Loader2 size={16} className="animate-spin" /> : <UploadCloud size={16} />}
+                    {submitLoading
+                      ? "Memproses..."
+                      : isPaymentPendingProof
+                        ? "Kirim Bukti Pembayaran"
+                        : statusPembayaran === "ditolak"
+                          ? "Ajukan Ulang Pembayaran"
+                          : "Ajukan Pembayaran"}
                   </button>
-                </div>
-
+                )}
               </div>
-            </section>
-
-            {/* KANAN - RINGKASAN */}
-            <aside className="w-full shrink-0">
-              <div className="sticky top-6 space-y-6">
-                
-                <div className="bg-white rounded-xl border border-[#071E3D]/10 shadow-sm overflow-hidden w-full min-w-0">
-                  <div className="bg-[#071E3D] p-4 md:p-5 text-white">
-                    <h3 className="font-black text-[15px] mb-1">Ringkasan Pembayaran</h3>
-                    <p className="text-[11px] text-white/70">Periksa rincian tagihan Anda</p>
-                  </div>
-                  <div className="p-4 md:p-5 flex flex-col gap-3">
-                    <SummaryItem label="Skema" value={skemaJudul} />
-                    <SummaryItem label="Kode Skema" value={kodeSkema} />
-                    <SummaryItem label="Metode Bayar" value={metode ? metode.replace("_", " ") : "-"} />
-                    <SummaryItem label="Status Pembayaran" value={statusPembayaran.replace("_", " ")} highlight={statusPembayaran !== "belum bayar"} />
-                    
-                    <div className="border-t border-[#071E3D]/10 my-1 pt-3">
-                      <div className="flex justify-between items-center gap-2">
-                        <span className="text-[12px] font-bold text-[#182D4A]/60 uppercase tracking-wide truncate">Total Bayar</span>
-                        <span className="text-[16px] font-black text-[#CC6B27] whitespace-nowrap">{formatRupiah(harga)}</span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="bg-white rounded-xl border border-[#071E3D]/10 p-5 shadow-sm w-full min-w-0">
-                  <h4 className="flex items-center gap-2 text-[13px] font-bold text-[#071E3D] mb-4 border-b border-[#071E3D]/10 pb-3">
-                    <AlertCircle size={16} className="text-[#CC6B27]" /> Alur Validasi
-                  </h4>
-                  <ol className="space-y-3 text-[12px] text-[#182D4A]/70 font-medium">
-                    <li className="flex gap-2"><span className="text-[#CC6B27] font-black">1.</span> Pilih metode dan lunasi tagihan.</li>
-                    <li className="flex gap-2"><span className="text-[#CC6B27] font-black">2.</span> Unggah bukti pada form ini.</li>
-                    <li className="flex gap-2"><span className="text-[#CC6B27] font-black">3.</span> Tunggu admin LSP memvalidasi.</li>
-                    <li className="flex gap-2"><span className="text-[#CC6B27] font-black">4.</span> Form APL.01 akan otomatis terbuka setelah status pembayaran <strong className="text-emerald-600">Diterima</strong>.</li>
-                  </ol>
-                </div>
-
-              </div>
-            </aside>
-          </div>
+            </div>
+          </section>
         </div>
       </main>
     </div>
@@ -571,16 +742,54 @@ function PaymentBox({ label, value, subValue, highlight }) {
   );
 }
 
-function SummaryItem({ label, value, highlight }) {
+function SummaryTile({ label, value, status }) {
+  const normalized = String(status || "").toLowerCase();
+  const tone = normalized === "paid"
+    ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+    : normalized === "menunggu_validasi" || normalized === "pending"
+      ? "border-blue-200 bg-blue-50 text-blue-700"
+      : normalized === "ditolak" || normalized === "rejected"
+        ? "border-red-200 bg-red-50 text-red-700"
+        : "border-[#071E3D]/10 bg-[#FAFAFA] text-[#071E3D]";
+
   return (
-    <div className="flex justify-between items-center border-b border-[#071E3D]/5 pb-2 last:border-0 last:pb-0 gap-3">
-      <span className="text-[11px] font-bold text-[#182D4A]/60 uppercase tracking-wide truncate">{label}</span>
-      <span className={`text-[12px] font-black capitalize whitespace-nowrap ${highlight ? "text-[#CC6B27]" : "text-[#071E3D]"}`}>
-        {value}
-      </span>
+    <div className="min-w-0 rounded-lg border border-[#071E3D]/10 bg-[#FAFAFA] p-4">
+      <p className="text-[10px] font-black uppercase tracking-wider text-[#182D4A]/55">{label}</p>
+      <p className={`mt-2 break-words text-[13px] font-black capitalize ${status ? tone + " inline-flex rounded-md border px-2.5 py-1" : "text-[#071E3D]"}`}>{value}</p>
     </div>
   );
 }
+
+function ValidationStep({ number, title, description, state = "waiting" }) {
+  const styles = {
+    done: "border-emerald-200 bg-emerald-50 text-emerald-700",
+    current: "border-[#CC6B27]/30 bg-[#CC6B27]/5 text-[#071E3D]",
+    waiting: "border-[#071E3D]/10 bg-white text-[#182D4A]/55",
+    rejected: "border-red-200 bg-red-50 text-red-700",
+  };
+  const markerStyles = {
+    done: "bg-emerald-600 text-white",
+    current: "bg-[#CC6B27] text-white",
+    waiting: "bg-slate-200 text-slate-500",
+    rejected: "bg-red-500 text-white",
+  };
+
+  return (
+    <div className={`flex min-w-0 gap-3 rounded-lg border p-3 ${styles[state] || styles.waiting}`}>
+      <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[11px] font-black ${markerStyles[state] || markerStyles.waiting}`}>
+        {state === "done" ? <CheckCircle size={15} /> : state === "rejected" ? <AlertCircle size={15} /> : number}
+      </span>
+      <div className="min-w-0">
+        <p className="text-[11px] font-black leading-snug">{title}</p>
+        <p className="mt-1 text-[10px] font-medium leading-relaxed opacity-75">{description}</p>
+        <p className="mt-2 text-[9px] font-black uppercase tracking-wider opacity-70">
+          {state === "done" ? "Selesai" : state === "current" ? "Sedang dilakukan" : state === "rejected" ? "Perlu diperbaiki" : "Menunggu"}
+        </p>
+      </div>
+    </div>
+  );
+}
+
 
 function ErrorAlert({ message, onRetry }) {
   return (

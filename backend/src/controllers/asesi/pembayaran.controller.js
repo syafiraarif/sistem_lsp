@@ -41,10 +41,11 @@ const formatTujuanTransfer = (item) => {
   };
 };
 
-const findPesertaByUserAndSkema = async ({ id_user, id_skema }) => {
+const findPesertaByUserAndSkema = async ({ id_user, id_skema, id_peserta = null }) => {
   return await PesertaJadwal.findOne({
     where: {
       id_user,
+      ...(id_peserta ? { id_peserta } : {}),
     },
     include: [
       {
@@ -143,6 +144,7 @@ exports.submitPembayaran = async (req, res) => {
   try {
     const id_user = req.user.id_user;
     const id_skema = safeNumber(req.body.id_skema);
+    const id_peserta = safeNumber(req.body.id_peserta);
     const metode_pembayaran = normalizeMetode(req.body.metode_pembayaran);
     const jalur_pembayaran = normalizeJalur(
       metode_pembayaran,
@@ -212,6 +214,7 @@ exports.submitPembayaran = async (req, res) => {
     const peserta = await findPesertaByUserAndSkema({
       id_user,
       id_skema,
+      id_peserta,
     });
 
     if (!peserta) {
@@ -372,9 +375,11 @@ exports.getStatusPembayaran = async (req, res) => {
       return response.error(res, "ID skema wajib diisi", 400);
     }
 
+    const requestedPesertaId = safeNumber(req.query.id_peserta);
     const peserta = await findPesertaByUserAndSkema({
       id_user,
       id_skema,
+      id_peserta: requestedPesertaId,
     });
 
     if (!peserta) {
@@ -418,6 +423,7 @@ exports.getStatusPembayaran = async (req, res) => {
       status: pembayaran.status || "belum bayar",
       metode_pembayaran: pembayaran.metode_pembayaran || null,
       jalur_pembayaran: pembayaran.jalur_pembayaran || null,
+      id_tujuan_transfer: pembayaran.id_tujuan_transfer || null,
       nominal: pembayaran.nominal || 0,
       waktu_batas: pembayaran.waktu_batas || null,
       waktu_pembayaran: pembayaran.waktu_pembayaran || null,

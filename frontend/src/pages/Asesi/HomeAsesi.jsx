@@ -35,6 +35,7 @@ const getStatusLabel = (status) => {
     kompeten: "Kompeten",
     belum_kompeten: "Belum Kompeten",
   };
+
   return labels[String(status || "").toLowerCase()] || "Terdaftar";
 };
 
@@ -114,18 +115,31 @@ const HomeAsesi = () => {
           if (isMounted) setAvailableSchedules([]);
         }
 
-        const skemaIds = [...new Set(schedules.map(getSkemaId).filter(Boolean).map(String))];
-        if (skemaIds.length > 0) {
+        const paymentRegistrations = schedules.filter(
+          (item) => item?.id_peserta && getSkemaId(item)
+        );
+
+        if (paymentRegistrations.length > 0) {
           const paymentResults = await Promise.allSettled(
-            skemaIds.map((id) => api.get(`/asesi/pembayaran/${id}/status`))
+            paymentRegistrations.map((item) =>
+              api.get(
+                `/asesi/pembayaran/${getSkemaId(item)}/status?id_peserta=${encodeURIComponent(item.id_peserta)}`
+              )
+            )
           );
+
           const nextPayments = {};
           paymentResults.forEach((result, index) => {
+            const idPeserta = String(paymentRegistrations[index].id_peserta);
             if (result.status === "fulfilled") {
               const payload = result.value?.data?.data || {};
-              nextPayments[skemaIds[index]] = payload.status || "belum bayar";
+              nextPayments[idPeserta] = payload.status || "belum bayar";
+            } else {
+              console.error("Gagal mengambil status pembayaran jadwal:", result.reason);
+              nextPayments[idPeserta] = "belum bayar";
             }
           });
+
           if (isMounted) setPaymentStatuses(nextPayments);
         } else if (isMounted) {
           setPaymentStatuses({});
@@ -223,13 +237,28 @@ const HomeAsesi = () => {
   ];
 
   const assessmentStatus = [
-    { key: "terdaftar", label: "Terdaftar", value: counts.terdaftar, color: "bg-slate-400" },
+    { key: "terdaftar", label: "Terdaftar", value: counts.terdaftar, color: "bg-[#071E3D]" },
     { key: "pra_asesmen", label: "Pra Asesmen", value: counts.pra_asesmen, color: "bg-blue-500" },
     { key: "asesmen", label: "Dalam Asesmen", value: counts.asesmen, color: "bg-[#CC6B27]" },
     { key: "kompeten", label: "Kompeten", value: counts.kompeten, color: "bg-green-500" },
     { key: "belum_kompeten", label: "Belum Kompeten", value: counts.belum_kompeten, color: "bg-red-500" },
   ];
+
   const maxStatusCount = Math.max(1, ...assessmentStatus.map((item) => item.value));
+
+  // Navigasi card jadwal berdasarkan status pembayaran per pendaftaran.
+  const handleScheduleNavigation = (item) => {
+    const paymentStatus = String(
+      paymentStatuses[String(item?.id_peserta)] || ""
+    ).trim().toLowerCase();
+
+    if (paymentStatus === "paid") {
+      navigate("/asesi/jadwal-saya");
+      return;
+    }
+
+    navigate("/asesi/jadwal");
+  };
 
   if (loading) {
     return (
@@ -277,13 +306,14 @@ const HomeAsesi = () => {
                     {sortedSchedules.map((item) => {
                       const jadwal = item.jadwal || {};
                       const skemaId = getSkemaId(item);
-                      const paymentStatus = paymentStatuses[String(skemaId)] || "belum diketahui";
+                      const paymentStatus = paymentStatuses[String(item.id_peserta)] || "belum diketahui";
                       const assessmentStatusLabel = getStatusLabel(item.status_asesmen);
+
                       return (
                         <button
                           key={item.id_peserta || `${jadwal.id_jadwal}-${skemaId}`}
                           type="button"
-                          onClick={() => navigate("/asesi/jadwal-saya")}
+                          onClick={() => handleScheduleNavigation(item)}
                           className="group w-full rounded-xl border border-[#071E3D]/10 bg-[#FAFAFA] p-4 text-left transition-colors hover:border-[#CC6B27]/30 hover:bg-[#CC6B27]/5"
                         >
                           <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
@@ -343,9 +373,9 @@ const HomeAsesi = () => {
                           <span className="font-semibold text-[#182D4A]">{item.label}</span>
                           <span className="font-black text-[#071E3D]">{item.value}</span>
                         </div>
-                        <div className="h-2.5 w-full overflow-hidden rounded-full bg-[#071E3D]/8">
+                        <div className="h-3 w-full overflow-hidden rounded-full bg-[#E9EEF5]">
                           <div
-                            className={`h-full rounded-full transition-all duration-500 ${item.color}`}
+                            className={`h-full rounded-full transition-all duration-500 ease-out ${item.color}`}
                             style={{ width: `${(item.value / maxStatusCount) * 100}%` }}
                           />
                         </div>
@@ -369,7 +399,6 @@ const HomeAsesi = () => {
               </div>
             </section>
           </div>
-
         </div>
       </main>
     </div>
@@ -414,6 +443,7 @@ const StatusBadge = ({ status, label }) => {
     belum_kompeten: "border-red-200 bg-red-50 text-red-600",
   };
   const key = String(status || "terdaftar").toLowerCase();
+
   return (
     <span className={`inline-flex rounded-md border px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide ${styles[key] || styles.terdaftar}`}>
       {label || getStatusLabel(key)}
@@ -432,6 +462,7 @@ const PaymentBadge = ({ status }) => {
     rejected: "border-red-200 bg-red-50 text-red-600",
   };
   const label = getPaymentLabel(status);
+
   return (
     <span className={`inline-flex rounded-md border px-2.5 py-1 text-[10px] font-bold ${styles[normalized] || "border-slate-200 bg-white text-slate-500"}`}>
       Pembayaran: {label}
@@ -446,6 +477,7 @@ const PaymentSummary = ({ label, value, tone }) => {
     navy: "border-[#071E3D]/10 bg-[#FAFAFA] text-[#071E3D]",
     red: "border-red-200 bg-red-50/70 text-red-600",
   };
+
   return (
     <div className={`rounded-lg border px-3 py-2.5 ${tones[tone]}`}>
       <p className="text-[10px] font-bold uppercase tracking-wide opacity-75">{label}</p>

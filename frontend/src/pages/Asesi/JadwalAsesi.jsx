@@ -14,6 +14,7 @@ import {
   ChevronRight,
   ChevronDown,
   Clock,
+  CreditCard,
   Inbox,
   Loader2,
   MapPin,
@@ -29,6 +30,7 @@ import { notifikasi } from "../../components/ui/notifikasi";
 export default function JadwalAsesi() {
   const [jadwal, setJadwal] = useState([]);
   const [myJadwal, setMyJadwal] = useState([]);
+  const [pembayaranByPeserta, setPembayaranByPeserta] = useState({});
   const [loading, setLoading] = useState(true);
   const [choosingId, setChoosingId] = useState(null);
   const [search, setSearch] = useState("");
@@ -138,6 +140,28 @@ export default function JadwalAsesi() {
             (item) => item.id_jadwal
           );
 
+      const paymentEntries = await Promise.all(
+        selected.map(async (registration) => {
+          const idPeserta = registration.id_peserta;
+          const idSkema = registration.id_skema;
+          if (!idPeserta || !idSkema) return null;
+
+          try {
+            const paymentRes = await axios.get(
+              `${API}/asesi/pembayaran/${idSkema}/status?id_peserta=${idPeserta}`,
+              { headers: getHeaders() }
+            );
+            return [idPeserta, paymentRes.data?.data || {}];
+          } catch (paymentError) {
+            console.error("LOAD STATUS PEMBAYARAN JADWAL ERROR:", paymentError);
+            return [idPeserta, { status: "belum bayar" }];
+          }
+        })
+      );
+
+      setPembayaranByPeserta(
+        Object.fromEntries(paymentEntries.filter(Boolean))
+      );
       setJadwal(jadwalData);
       setMyJadwal(selected);
       setCurrentPage(1);
@@ -194,6 +218,17 @@ export default function JadwalAsesi() {
       selected?.raw?.id_pendaftaran
     );
   };
+
+  const getPembayaranByJadwal = (idJadwal) => {
+    const idPeserta = getIdPesertaByJadwal(idJadwal);
+    return idPeserta ? pembayaranByPeserta[idPeserta] || null : null;
+  };
+
+  const normalizeStatusPembayaran = (status) =>
+    String(status || "belum bayar")
+      .toLowerCase()
+      .trim()
+      .replace(/\s+/g, "_");
 
   const isSudahDipilih = (
     idJadwal
@@ -259,7 +294,7 @@ export default function JadwalAsesi() {
 
       await notifikasi.sukses(
         "Jadwal Berhasil Dipilih",
-        "Jadwal sertifikasi berhasil dipilih."
+        "Silakan lanjutkan pembayaran melalui tombol Lakukan Pembayaran. Jadwal akan masuk ke menu Asesmen setelah pembayaran disetujui Admin."
       );
 
       await loadData();
@@ -608,6 +643,10 @@ export default function JadwalAsesi() {
                         isSudahDipilih(
                           item.id_jadwal
                         );
+                      const pembayaranData =
+                        getPembayaranByJadwal(item.id_jadwal);
+                      const statusPembayaran =
+                        normalizeStatusPembayaran(pembayaranData?.status);
 
                       const sedangMemilih =
                         choosingId ===
@@ -637,6 +676,8 @@ export default function JadwalAsesi() {
                           sudahDipilih={
                             sudahDipilih
                           }
+                          pembayaranData={pembayaranData}
+                          statusPembayaran={statusPembayaran}
                           sedangMemilih={
                             sedangMemilih
                           }
@@ -698,6 +739,8 @@ function ScheduleCard({
   idSkema,
   idPeserta,
   sudahDipilih,
+  pembayaranData,
+  statusPembayaran,
   sedangMemilih,
   formatTanggal,
   pilihJadwal,
@@ -823,7 +866,13 @@ function ScheduleCard({
               </p>
               <p className="mt-1 text-[13px] font-bold text-[#071E3D]">
                 {sudahDipilih
-                  ? "Jadwal ini sudah dipilih."
+                  ? statusPembayaran === "paid"
+                    ? "Pembayaran telah disetujui Admin. Jadwal tersedia di menu Asesmen."
+                    : statusPembayaran === "menunggu_validasi"
+                      ? "Pembayaran sudah dikirim dan sedang menunggu persetujuan Admin."
+                      : statusPembayaran === "pending"
+                        ? "Jadwal sudah dipilih. Lanjutkan dengan mengunggah bukti pembayaran."
+                        : "Jadwal sudah dipilih. Silakan lakukan pembayaran agar dapat masuk ke menu Asesmen."
                   : "Pilih jadwal untuk melanjutkan proses sertifikasi."}
               </p>
             </div>
@@ -847,25 +896,63 @@ function ScheduleCard({
                   </>
                 )}
               </button>
-            ) : (
+            ) : statusPembayaran === "paid" ? (
               <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                <button
-                  type="button"
-                  disabled
-                  className="flex items-center justify-center gap-2 rounded-lg border border-green-200 bg-green-50 px-5 py-3 text-[12px] font-bold text-green-600"
-                >
+                <div className="flex items-center justify-center gap-2 rounded-lg border border-green-200 bg-green-50 px-5 py-3 text-[12px] font-bold text-green-600">
                   <CheckCircle size={16} />
-                  Sudah Dipilih
-                </button>
+                  Pembayaran Diterima
+                </div>
                 <button
                   type="button"
                   onClick={() => navigate("/asesi/jadwal-saya")}
                   className="flex items-center justify-center gap-2 rounded-lg border border-[#071E3D]/20 bg-white px-5 py-3 text-[12px] font-bold text-[#071E3D] transition-all hover:border-[#071E3D] hover:bg-[#071E3D] hover:text-white"
                 >
-                  Lihat Jadwal Saya
+                  Lihat Asesmen
                   <ChevronRight size={16} />
                 </button>
               </div>
+            ) : statusPembayaran === "menunggu_validasi" ? (
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                <div className="flex items-center justify-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-5 py-3 text-[12px] font-bold text-amber-700">
+                  <Clock size={16} />
+                  Menunggu Validasi Admin
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!idSkema || !idPeserta) {
+                      alert("Data peserta atau skema tidak ditemukan. Silakan muat ulang halaman.");
+                      return;
+                    }
+                    navigate(`/asesi/pembayaran/${idSkema}/${idPeserta}`);
+                  }}
+                  className="flex w-full items-center justify-center gap-2 rounded-lg border border-[#071E3D]/20 bg-white px-5 py-3 text-[12px] font-bold text-[#071E3D] transition-all hover:border-[#CC6B27] hover:bg-[#CC6B27]/5 hover:text-[#CC6B27]"
+                >
+                  <CreditCard size={16} />
+                  Lihat Detail Pembayaran
+                  <ChevronRight size={16} />
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  if (!idSkema || !idPeserta) {
+                    alert("Data peserta atau skema tidak ditemukan. Silakan muat ulang halaman.");
+                    return;
+                  }
+                  navigate(`/asesi/pembayaran/${idSkema}/${idPeserta}`);
+                }}
+                className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#CC6B27] px-5 py-3 text-[12px] font-bold text-white shadow-sm transition-all hover:bg-[#071E3D]"
+              >
+                <CreditCard size={16} />
+                {statusPembayaran === "ditolak"
+                  ? "Lakukan Pembayaran Ulang"
+                  : statusPembayaran === "pending"
+                    ? "Lanjutkan Pembayaran"
+                    : "Lakukan Pembayaran"}
+                <ChevronRight size={16} />
+              </button>
             )}
           </div>
         </div>

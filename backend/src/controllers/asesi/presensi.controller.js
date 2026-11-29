@@ -351,8 +351,16 @@ const buildPresensiPayload = async (req, peserta, presensi = null) => {
 exports.getPraAsesmenForm = async (req, res) => {
   try {
     const id_user = req.user.id_user;
-    const id_skema = req.query.id_skema || null;
-    const peserta = await getPesertaByUser(id_user, id_skema);
+    const id_peserta = req.query.id_peserta || null;
+
+    if (!id_peserta) {
+      return res.status(400).json({
+        status: "error",
+        message: "ID peserta wajib disertakan untuk membuka pra asesmen."
+      });
+    }
+
+    const peserta = await getPesertaById(id_peserta, id_user);
 
     if (!peserta) {
       return res.status(404).json({
@@ -487,8 +495,16 @@ exports.submitPraAsesmen = async (req, res) => {
 exports.downloadPraAsesmen = async (req, res) => {
   try {
     const id_user = req.user.id_user;
-    const id_skema = req.query.id_skema || null;
-    const peserta = await getPesertaByUser(id_user, id_skema);
+    const id_peserta = req.query.id_peserta || null;
+
+    if (!id_peserta) {
+      return res.status(400).json({
+        status: "error",
+        message: "ID peserta wajib disertakan untuk mengunduh dokumen pra asesmen."
+      });
+    }
+
+    const peserta = await getPesertaById(id_peserta, id_user);
 
     if (!peserta) {
       return res.status(404).json({

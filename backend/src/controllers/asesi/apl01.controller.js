@@ -447,9 +447,17 @@ exports.getApl01 = async (req, res) => {
       });
 
     if (!apl01) {
-      return res.status(404).json({
-        success: false,
-        message: "APL.01 belum dibuat"
+      return res.status(200).json({
+        success: true,
+        message: "APL.01 belum dibuat.",
+        data: {
+          apl01: null,
+          peserta: peserta.toJSON(),
+          profile: profile ? profile.toJSON() : null,
+          jadwal: peserta.jadwal ? peserta.jadwal.toJSON() : null,
+          skema: peserta.jadwal?.skema ? peserta.jadwal.skema.toJSON() : null,
+          tuk: peserta.jadwal?.tuk ? peserta.jadwal.tuk.toJSON() : null
+        }
       });
     }
 

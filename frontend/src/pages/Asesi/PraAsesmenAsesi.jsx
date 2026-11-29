@@ -40,7 +40,7 @@ api.interceptors.request.use((config) => {
 
 export default function PraAsesmenAsesi() {
   const navigate = useNavigate();
-  const { id_skema } = useParams();
+  const { id_skema, id_peserta } = useParams();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [formData, setFormData] = useState(null);
   const [profile, setProfile] = useState(null);
@@ -65,8 +65,17 @@ export default function PraAsesmenAsesi() {
   };
 
   const fetchFormData = async () => {
-    const query = id_skema ? `?id_skema=${id_skema}` : "";
-    const res = await api.get(`/asesi/pra-asesmen/form${query}`);
+    if (!id_peserta) {
+      throw new Error(
+        "ID peserta tidak ditemukan. Buka pra asesmen dari jadwal yang sudah dibayar."
+      );
+    }
+
+    const query = new URLSearchParams({
+      id_peserta: String(id_peserta),
+      ...(id_skema ? { id_skema: String(id_skema) } : {}),
+    }).toString();
+    const res = await api.get(`/asesi/pra-asesmen/form?${query}`);
     const data = res.data?.data || null;
     if (!data) {
       throw new Error("Data pra asesmen tidak tersedia.");
@@ -139,7 +148,7 @@ export default function PraAsesmenAsesi() {
   useEffect(() => {
     loadPage();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id_skema]);
+  }, [id_skema, id_peserta]);
 
   const handleRefresh = async () => {
     setRefreshing(true);
@@ -173,9 +182,12 @@ export default function PraAsesmenAsesi() {
     !submitting;
 
   const downloadLink = useMemo(() => {
-    const query = id_skema ? `?id_skema=${id_skema}` : "";
-    return `${API_BASE}/asesi/pra-asesmen/download${query}`;
-  }, [id_skema]);
+    const query = new URLSearchParams({
+      id_peserta: String(id_peserta || ""),
+      ...(id_skema ? { id_skema: String(id_skema) } : {}),
+    }).toString();
+    return `${API_BASE}/asesi/pra-asesmen/download?${query}`;
+  }, [id_skema, id_peserta]);
 
   const skemaLabel = useMemo(() => {
     const jenis = formData?.skema_sertifikasi?.jenis;

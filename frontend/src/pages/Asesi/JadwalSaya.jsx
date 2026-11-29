@@ -176,9 +176,8 @@ export default function JadwalSaya() {
   };
 
   const getPembayaranData = (item) => {
-    const idSkema = getIdSkema(item);
-
-    return pembayaran[idSkema] || null;
+    const idPeserta = getIdPeserta(item);
+    return idPeserta ? pembayaran[idPeserta] || null : null;
   };
 
   const getStatusPembayaran = (item) => {
@@ -283,13 +282,18 @@ export default function JadwalSaya() {
       setMyJadwal(selected);
       setExpandedScheduleId(null);
 
+      const paymentResult = await loadStatusPembayaran(selectedScheduleItems);
+      const paidRegistrations = selected.filter((registration) => {
+        const payment = paymentResult[Number(registration.id_peserta)];
+        return normalizePaymentStatus(payment?.status) === "paid";
+      });
+
       await Promise.all([
-        loadStatusPembayaran(selectedScheduleItems),
-        loadStatusAPL01(selected),
-        loadStatusAPL02(selected),
-        loadStatusPresensi(selected),
-        loadStatusFRIA05(selected),
-        loadStatusHasilAsesmen(selected),
+        loadStatusAPL01(paidRegistrations),
+        loadStatusAPL02(paidRegistrations),
+        loadStatusPresensi(paidRegistrations),
+        loadStatusFRIA05(paidRegistrations),
+        loadStatusHasilAsesmen(paidRegistrations),
       ]);
     } catch (err) {
       console.error(
@@ -313,118 +317,56 @@ export default function JadwalSaya() {
     }
   };
 
-  const loadStatusPembayaran = async (
-    jadwalData
-  ) => {
+  const loadStatusPembayaran = async (jadwalData) => {
     const result = {};
+    const registrations = jadwalData.filter((item) => item.id_peserta && getIdSkema(item));
 
-    const uniqueSkemaIds = [
-      ...new Set(
-        jadwalData
-          .map((item) =>
-            getIdSkema(item)
-          )
-          .filter(Boolean)
-      ),
-    ];
+    const requests = registrations.map(async (item) => {
+      const idPeserta = Number(getIdPeserta(item));
+      const idSkema = Number(getIdSkema(item));
 
-    const requests =
-      uniqueSkemaIds.map(
-        async (idSkema) => {
-          try {
-            const res =
-              await axios.get(
-                `${API}/asesi/pembayaran/${idSkema}/status`,
-                {
-                  headers:
-                    getHeaders(),
-                }
-              );
+      try {
+        const res = await axios.get(
+          `${API}/asesi/pembayaran/${idSkema}/status?id_peserta=${idPeserta}`,
+          { headers: getHeaders() }
+        );
 
-            const data =
-              res.data?.data || {};
-
-            result[idSkema] = {
-              id_pembayaran:
-                data.id_pembayaran ||
-                null,
-              id_user:
-                data.id_user ||
-                null,
-              id_peserta:
-                data.id_peserta ||
-                null,
-              id_skema:
-                data.id_skema ||
-                idSkema,
-              status:
-                normalizePaymentStatus(
-                  data.status
-                ),
-              metode_pembayaran:
-                data.metode_pembayaran ||
-                null,
-              jalur_pembayaran:
-                data.jalur_pembayaran ||
-                null,
-              nominal:
-                data.nominal || 0,
-              waktu_batas:
-                data.waktu_batas ||
-                null,
-              waktu_pembayaran:
-                data.waktu_pembayaran ||
-                null,
-              bukti_bayar:
-                data.bukti_bayar ||
-                null,
-              catatan_admin:
-                data.catatan_admin ||
-                null,
-            };
-          } catch (err) {
-            if (
-              err.response?.status ===
-              429
-            ) {
-              throw err;
-            }
-
-            result[idSkema] = {
-              id_pembayaran: null,
-              id_skema: idSkema,
-              status:
-                "belum bayar",
-              metode_pembayaran:
-                null,
-              jalur_pembayaran:
-                null,
-              nominal: 0,
-              waktu_batas:
-                null,
-              waktu_pembayaran:
-                null,
-              bukti_bayar:
-                null,
-              catatan_admin:
-                null,
-            };
-          }
-        }
-      );
-
-    try {
-      await Promise.all(requests);
-    } catch (err) {
-      if (
-        err.response?.status ===
-        429
-      ) {
-        throw err;
+        const data = res.data?.data || {};
+        result[idPeserta] = {
+          id_pembayaran: data.id_pembayaran || null,
+          id_user: data.id_user || null,
+          id_peserta: data.id_peserta || idPeserta,
+          id_skema: data.id_skema || idSkema,
+          status: normalizePaymentStatus(data.status),
+          metode_pembayaran: data.metode_pembayaran || null,
+          jalur_pembayaran: data.jalur_pembayaran || null,
+          nominal: data.nominal || 0,
+          waktu_batas: data.waktu_batas || null,
+          waktu_pembayaran: data.waktu_pembayaran || null,
+          bukti_bayar: data.bukti_bayar || null,
+          catatan_admin: data.catatan_admin || null,
+        };
+      } catch (err) {
+        if (err.response?.status === 429) throw err;
+        result[idPeserta] = {
+          id_pembayaran: null,
+          id_peserta: idPeserta,
+          id_skema: idSkema,
+          status: "belum bayar",
+          metode_pembayaran: null,
+          jalur_pembayaran: null,
+          nominal: 0,
+          waktu_batas: null,
+          waktu_pembayaran: null,
+          bukti_bayar: null,
+          catatan_admin: null,
+        };
       }
-    }
+    });
 
+    await Promise.all(requests);
     setPembayaran(result);
+    return result;
   };
 
   const loadStatusAPL01 = async (
@@ -859,26 +801,18 @@ export default function JadwalSaya() {
   };
 
   const pergiBayar = (item) => {
-    const idSkema =
-      getIdSkema(item);
+    const idSkema = getIdSkema(item);
+    const idPeserta = getIdPeserta(item);
+    const statusBayar = getStatusPembayaran(item);
 
-    const statusBayar =
-      getStatusPembayaran(item);
-
-    if (!idSkema) {
-      alert(
-        "ID skema tidak ditemukan."
-      );
+    if (!idSkema || !idPeserta) {
+      alert("ID skema atau ID peserta tidak ditemukan. Silakan muat ulang halaman.");
       return;
     }
 
-    if (
-      statusBayar === "pending" ||
-      statusBayar ===
-        "menunggu_validasi"
-    ) {
+    if (statusBayar === "menunggu_validasi") {
       alert(
-        "Pembayaran sedang menunggu validasi admin. Tidak bisa bayar ulang."
+        "Pembayaran sedang menunggu validasi Admin. Silakan tunggu persetujuan sebelum melanjutkan ke asesmen."
       );
       return;
     }
@@ -891,7 +825,7 @@ export default function JadwalSaya() {
     }
 
     navigate(
-      `/asesi/pembayaran/${idSkema}`
+      `/asesi/pembayaran/${idSkema}/${idPeserta}`
     );
   };
 
@@ -929,21 +863,28 @@ export default function JadwalSaya() {
       return;
     }
 
-    navigate(
-      `/asesi/apl02/${idSkema}`,
-      {
-        state: {
-          id_peserta:
-            idPeserta,
-        },
-      }
-    );
+    if (!idPeserta) {
+      alert("ID peserta tidak ditemukan. Silakan muat ulang halaman.");
+      return;
+    }
+
+    navigate(`/asesi/apl02/${idSkema}/${idPeserta}`, {
+      state: { id_peserta: idPeserta },
+    });
   };
 
-  const pergiPresensi = () => {
-    navigate(
-      "/asesi/pra-asesmen"
-    );
+  const pergiPresensi = (item) => {
+    const idPeserta = getIdPeserta(item);
+    const idSkema = getIdSkema(item);
+
+    if (!idPeserta || !idSkema) {
+      alert("Data jadwal dan peserta tidak ditemukan.");
+      return;
+    }
+
+    navigate(`/asesi/pra-asesmen/${idSkema}/${idPeserta}`, {
+      state: { id_peserta: idPeserta },
+    });
   };
 
   const pergiFRIA05 = (item) => {
@@ -1062,11 +1003,17 @@ export default function JadwalSaya() {
       .filter((item) => item.id_jadwal);
   }, [myJadwal, jadwal]);
 
+  const paidJadwalItems = useMemo(() => {
+    return selectedJadwalItems.filter(
+      (item) => getStatusPembayaran(item) === "paid"
+    );
+  }, [selectedJadwalItems, pembayaran]);
+
   const filteredJadwal = useMemo(() => {
     const keyword =
       search.trim().toLowerCase();
 
-    return selectedJadwalItems.filter((item) => {
+    return paidJadwalItems.filter((item) => {
       const skema =
         item.skema ||
         item.Skema ||
@@ -1106,15 +1053,7 @@ export default function JadwalSaya() {
 
       const matchFilter =
         filter === "semua" ||
-        (filter === "belum_bayar" &&
-          statusBayar === "belum bayar") ||
-        (filter === "validasi" &&
-          (statusBayar === "pending" ||
-            statusBayar === "menunggu_validasi")) ||
-        (filter === "paid" &&
-          statusBayar === "paid") ||
-        (filter === "ditolak" &&
-          statusBayar === "ditolak");
+        (filter === "paid" && statusBayar === "paid");
 
       return (
         matchSearch &&
@@ -1122,16 +1061,14 @@ export default function JadwalSaya() {
       );
     });
   }, [
-    jadwal,
-    myJadwal,
-    pembayaran,
+    paidJadwalItems,
     search,
     filter,
-    selectedJadwalItems,
+    pembayaran,
   ]);
 
   const totalPaid =
-    selectedJadwalItems.filter(
+    paidJadwalItems.filter(
       (item) =>
         getStatusPembayaran(
           item
@@ -1146,16 +1083,12 @@ export default function JadwalSaya() {
             item
           );
 
-        return (
-          status === "pending" ||
-          status ===
-            "menunggu_validasi"
-        );
+        return status === "menunggu_validasi";
       }
     ).length;
 
   const totalTersedia =
-    selectedJadwalItems.length;
+    paidJadwalItems.length;
 
   if (loading) {
     return (
@@ -1274,19 +1207,10 @@ export default function JadwalSaya() {
                     className="rounded-lg border border-[#071E3D]/20 bg-[#FAFAFA] px-4 py-2.5 text-[13px] font-bold text-[#071E3D] outline-none transition-all focus:border-[#CC6B27] focus:bg-white"
                   >
                     <option value="semua">
-                      Semua Status
-                    </option>
-                    <option value="belum_bayar">
-                      Belum Bayar
-                    </option>
-                    <option value="validasi">
-                      Menunggu Validasi
+                      Semua Jadwal Lunas
                     </option>
                     <option value="paid">
-                      Paid
-                    </option>
-                    <option value="ditolak">
-                      Ditolak
+                      Pembayaran Diterima
                     </option>
                   </select>
                 </div>
@@ -2112,13 +2036,13 @@ function EmptyState({
       <h3 className="text-[16px] font-bold text-[#071E3D]">
         {search
           ? "Jadwal Tidak Ditemukan"
-          : "Belum Ada Jadwal Dipilih"}
+          : "Belum Ada Jadwal Asesmen"}
       </h3>
 
       <p className="mx-auto mt-2 max-w-md text-[12px] font-medium leading-relaxed text-[#182D4A]/60">
         {search
           ? "Coba gunakan kata kunci lain untuk mencari jadwal sertifikasi."
-          : "Anda belum memilih jadwal sertifikasi. Silakan buka menu Skema Sertifikasi untuk melihat dan memilih jadwal yang tersedia."}
+          : "Jadwal yang sudah Anda pilih akan tampil di sini setelah pembayaran disetujui oleh Admin. Silakan buka menu Skema Sertifikasi untuk memilih jadwal dan lakukan pembayaran terlebih dahulu."}
       </p>
     </div>
   );

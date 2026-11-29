@@ -1,19 +1,19 @@
 import { Routes, Route } from "react-router-dom";
 
-import HomeAsesi from "../pages/asesi/HomeAsesi";
+import HomeAsesi from "../pages/Asesi/HomeAsesi";
 import ProfileAsesi from "../pages/Asesi/ProfileAsesi";
 import JadwalAsesi from "../pages/Asesi/JadwalAsesi";
-import JadwalSaya from "../pages/asesi/JadwalSaya";
-import BayarSkema from "../pages/asesi/BayarSkema";
-import APL01 from "../pages/asesi/APL01";
-import APL02 from "../pages/asesi/APL02";
-import PraAsesmenAsesi from "../pages/asesi/PraAsesmenAsesi";
-import FRIA05Asesi from "../pages/asesi/FRIA05Asesi";
-import HasilAkhirAsesi from "../pages/asesi/HasilAkhirAsesi";
-import FRAK03Asesi from "../pages/asesi/FRAK03Asesi";
-import FRAK04Asesi from "../pages/asesi/FRAK04Asesi";
-import Banding from "../pages/asesi/Banding";
-import LupaPasswordAsesi from "../pages/asesi/LupaPasswordAsesi";
+import JadwalSaya from "../pages/Asesi/JadwalSaya";
+import BayarSkema from "../pages/Asesi/BayarSkema";
+import APL01 from "../pages/Asesi/APL01";
+import APL02 from "../pages/Asesi/APL02";
+import PraAsesmenAsesi from "../pages/Asesi/PraAsesmenAsesi";
+import FRIA05Asesi from "../pages/Asesi/FRIA05Asesi";
+import HasilAkhirAsesi from "../pages/Asesi/HasilAkhirAsesi";
+import FRAK03Asesi from "../pages/Asesi/FRAK03Asesi";
+import FRAK04Asesi from "../pages/Asesi/FRAK04Asesi";
+import Banding from "../pages/Asesi/Banding";
+import LupaPasswordAsesi from "../pages/Asesi/LupaPasswordAsesi";
 
 export default function AsesiRoutes() {
   return (
@@ -24,10 +24,13 @@ export default function AsesiRoutes() {
       <Route path="jadwal" element={<JadwalAsesi />} />
       <Route path="jadwal-saya" element={<JadwalSaya />} />
       <Route path="apl01/:id_peserta" element={<APL01 />} />
+      <Route path="apl02/:id_skema/:id_peserta" element={<APL02 />} />
       <Route path="apl02/:id_skema" element={<APL02 />} />
+      <Route path="pembayaran/:id_skema/:id_peserta" element={<BayarSkema />} />
       <Route path="pembayaran/:id_skema" element={<BayarSkema />} />
-      <Route path="pra-asesmen" element={<PraAsesmenAsesi />} />
+      <Route path="pra-asesmen/:id_skema/:id_peserta" element={<PraAsesmenAsesi />} />
       <Route path="pra-asesmen/:id_skema" element={<PraAsesmenAsesi />} />
+      <Route path="pra-asesmen" element={<PraAsesmenAsesi />} />
       <Route
         path="fr-ia05/jadwal/:id_jadwal/:id_peserta"
         element={<FRIA05Asesi />}

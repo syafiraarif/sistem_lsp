@@ -567,10 +567,10 @@ exports.getApl02 = async (
       });
 
     if (!data) {
-      return res.status(404).json({
-        success: false,
-        message:
-          "APL.02 belum dibuat.",
+      return res.status(200).json({
+        success: true,
+        message: "APL.02 belum dibuat.",
+        data: null,
       });
     }
 

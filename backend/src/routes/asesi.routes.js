@@ -4,6 +4,7 @@ const router = require("express").Router();
 const authMiddleware = require("../middlewares/auth.middleware");
 const roleMiddleware = require("../middlewares/role.middleware");
 const uploadMiddleware = require("../middlewares/upload.middleware");
+const { requirePaidAsesi, requireAnyPaidAsesi } = require("../middlewares/cekPembayaranAsesi.middleware");
 
 const profileController = require("../controllers/asesi/profile.controller");
 const apl01Controller = require("../controllers/asesi/apl01.controller");
@@ -64,11 +65,13 @@ APL01 ROUTES
 
 router.get(
   "/apl01/form/:id_peserta",
+  requirePaidAsesi,
   apl01Controller.getFormApl01
 );
 
 router.post(
   "/apl01/create",
+  requirePaidAsesi,
   apl01Controller.createApl01
 );
 
@@ -79,21 +82,25 @@ router.post(
     next();
   },
   uploadMiddleware,
+  requirePaidAsesi,
   apl01Controller.uploadDokumenApl01
 );
 
 router.get(
   "/apl01/:id_peserta",
+  requirePaidAsesi,
   apl01Controller.getApl01
 );
 
 router.get(
   "/apl01/pdf/:id_peserta",
+  requirePaidAsesi,
   apl01Controller.generatePdfApl01
 );
 
 router.put(
   "/apl01/submit/:id_apl01",
+  requirePaidAsesi,
   apl01Controller.submitFinalApl01
 );
 
@@ -128,47 +135,56 @@ APL02 ROUTES
 
 router.get(
   "/apl02/form/:id_skema",
+  requirePaidAsesi,
   apl02Controller.getFormApl02
 );
 
 router.post(
   "/apl02/create",
+  requirePaidAsesi,
   apl02Controller.createApl02
 );
 
 router.post(
   "/apl02/penilaian",
+  requirePaidAsesi,
   apl02Controller.savePenilaian
 );
 
 router.post(
   "/apl02/upload",
   uploadMiddleware,
+  requirePaidAsesi,
   apl02Controller.uploadBukti
 );
 
 router.post(
   "/apl02/rekomendasi",
+  requirePaidAsesi,
   apl02Controller.saveRekomendasi
 );
 
 router.get(
   "/apl02/pdf/:id_peserta",
+  requirePaidAsesi,
   apl02Controller.generatePdfApl02
 );
 
 router.delete(
   "/apl02/bukti/:id_bukti",
+  requirePaidAsesi,
   apl02Controller.deleteBukti
 );
 
 router.put(
   "/apl02/submit/:id_apl02",
+  requirePaidAsesi,
   apl02Controller.submitApl02
 );
 
 router.get(
   "/apl02/:id_peserta",
+  requirePaidAsesi,
   apl02Controller.getApl02
 );
 
@@ -271,16 +287,19 @@ PRA ASESMEN / PRESENSI ASESI
 
 router.get(
   "/pra-asesmen/form",
+  requirePaidAsesi,
   presensiController.getPraAsesmenForm
 );
 
 router.post(
   "/pra-asesmen/submit",
+  requirePaidAsesi,
   presensiController.submitPraAsesmen
 );
 
 router.get(
   "/pra-asesmen/download",
+  requirePaidAsesi,
   presensiController.downloadPraAsesmen
 );
 
@@ -290,22 +309,26 @@ PRESENSI ROUTES
 
 router.get(
   "/presensi/status/:id_peserta",
+  requirePaidAsesi,
   presensiController.getStatusPresensi
 );
 
 router.get(
   "/presensi/detail/:id_peserta",
+  requirePaidAsesi,
   presensiController.getDetailPresensi
 );
 
 router.post(
   "/presensi",
   uploadMiddleware,
+  requirePaidAsesi,
   presensiController.createPresensi
 );
 
 router.get(
   "/presensi/pdf/:id_peserta",
+  requirePaidAsesi,
   presensiController.generatePdfPresensi
 );
 
@@ -315,21 +338,25 @@ FR.AK.03 ROUTES
 
 router.get(
   "/fr-ak03/form",
+  requirePaidAsesi,
   frAk03Controller.getFormFrAk03
 );
 
 router.post(
   "/fr-ak03",
+  requirePaidAsesi,
   frAk03Controller.createFrAk03
 );
 
 router.get(
   "/fr-ak03/:id_peserta",
+  requirePaidAsesi,
   frAk03Controller.getFrAk03ByPeserta
 );
 
 router.get(
   "/fr-ak03/pdf/:id_peserta",
+  requirePaidAsesi,
   frAk03Controller.generatePdfFrAk03
 );
 
@@ -339,16 +366,19 @@ FR.AK.04 ROUTES
 
 router.post(
   "/fr-ak04",
+  requirePaidAsesi,
   frAk04Controller.createFrAk04
 );
 
 router.get(
   "/fr-ak04/:id_peserta",
+  requirePaidAsesi,
   frAk04Controller.getFrAk04ByPeserta
 );
 
 router.get(
   "/fr-ak04/pdf/:id_peserta",
+  requirePaidAsesi,
   frAk04Controller.generatePdfFrAk04
 );
 
@@ -358,26 +388,31 @@ FR.IA.05 ASESI
 
 router.get(
   "/fr-ia05/paket-jadwal/:id_jadwal/:id_peserta",
+  requirePaidAsesi,
   frIa05AsesiController.getPaketByJadwal
 );
 
 router.get(
   "/fr-ia05/status/:id_peserta",
+  requirePaidAsesi,
   frIa05AsesiController.getStatus
 );
 
 router.get(
   "/fr-ia05/:id_fr_ia_05/:id_peserta",
+  requirePaidAsesi,
   frIa05AsesiController.getSoal
 );
 
 router.post(
   "/fr-ia05/submit",
+  requirePaidAsesi,
   frIa05AsesiController.submit
 );
 
 router.get(
   "/fr-ia05/hasil/:id_fr_ia_05/:id_peserta",
+  requirePaidAsesi,
   frIa05AsesiController.getHasil
 );
 
@@ -389,21 +424,25 @@ harus sebelum 404 fallback
 
 router.get(
   "/hasil-saya",
+  requireAnyPaidAsesi,
   hasilAkhirAsesiController.getStatusSaya
 );
 
 router.get(
   "/hasil-saya/detail",
+  requirePaidAsesi,
   hasilAkhirAsesiController.getHasilSaya
 );
 
 router.get(
   "/hasil-saya/dokumen/:id_peserta",
+  requirePaidAsesi,
   dokumenHasilController.getDaftarDokumen
 );
 
 router.get(
   "/hasil-saya/dokumen/:jenis/:id_peserta",
+  requirePaidAsesi,
   dokumenHasilController.downloadDokumen
 );
 

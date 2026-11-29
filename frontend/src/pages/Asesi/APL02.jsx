@@ -54,7 +54,7 @@ api.interceptors.request.use(
 );
 
 const APL02 = () => {
-  const { id_skema } = useParams();
+  const { id_skema, id_peserta: routeIdPeserta } = useParams();
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -72,7 +72,8 @@ const APL02 = () => {
   const [files, setFiles] = useState({});
   const [openUnits, setOpenUnits] = useState({});
   const [idPeserta, setIdPeserta] = useState(
-    location.state?.id_peserta ||
+    routeIdPeserta ||
+      location.state?.id_peserta ||
       location.state?.idPeserta ||
       localStorage.getItem(`id_peserta_skema_${id_skema}`) ||
       ""
@@ -158,6 +159,12 @@ const APL02 = () => {
   };
 
   const resolveIdPeserta = async () => {
+    if (routeIdPeserta) {
+      setIdPeserta(routeIdPeserta);
+      localStorage.setItem(`id_peserta_skema_${id_skema}`, routeIdPeserta);
+      return routeIdPeserta;
+    }
+
     if (idPeserta) {
       return idPeserta;
     }
@@ -168,7 +175,7 @@ const APL02 = () => {
         ? response.data.data
         : [];
 
-      const matched = data.find((item) => {
+      const matchedRows = data.filter((item) => {
         const jadwal = item?.jadwal || item?.Jadwal || {};
         const skemaData = jadwal?.skema || jadwal?.Skema || {};
         const currentIdSkema =
@@ -179,6 +186,11 @@ const APL02 = () => {
         return Number(currentIdSkema) === Number(id_skema);
       });
 
+      if (matchedRows.length !== 1) {
+        return "";
+      }
+
+      const matched = matchedRows[0];
       const pesertaId =
         matched?.id_peserta ||
         matched?.id_peserta_jadwal ||
@@ -255,9 +267,15 @@ const APL02 = () => {
 
       const pesertaId = await resolveIdPeserta();
 
+      if (!pesertaId) {
+        throw new Error(
+          "ID peserta tidak ditemukan atau terdapat lebih dari satu jadwal pada skema ini. Buka APL.02 dari jadwal yang sudah dibayar melalui menu Asesmen."
+        );
+      }
+
       const [formResult, profileResult, fileResult] =
         await Promise.allSettled([
-          api.get(`/asesi/apl02/form/${id_skema}`),
+          api.get(`/asesi/apl02/form/${id_skema}?id_peserta=${encodeURIComponent(pesertaId)}`),
           api.get("/asesi/profile"),
           api.get("/asesi/profile/files"),
         ]);
@@ -290,20 +308,6 @@ const APL02 = () => {
 
       if (fileResult.status === "fulfilled") {
         setFiles(fileResult.value.data?.data || {});
-      }
-
-      if (!pesertaId) {
-        const message =
-          "ID peserta tidak ditemukan. Buka APL.02 dari Jadwal Saya.";
-
-        setError(message);
-
-        await notifikasi.gagal(
-          "Data Peserta Tidak Ditemukan",
-          message
-        );
-
-        return;
       }
 
       const created = await api.post(

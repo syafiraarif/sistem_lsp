@@ -3,57 +3,81 @@ import { useNavigate } from "react-router-dom";
 import { ChevronRight } from "lucide-react";
 import api from "../../services/api";
 
+const isValidDisplayName = (value) => {
+  if (typeof value !== "string") return false;
+
+  const name = value.trim();
+  if (!name) return false;
+
+  // Username Asesi biasanya berupa NIK, jadi jangan gunakan angka sebagai nama.
+  if (/^\d+$/.test(name)) return false;
+
+  return true;
+};
+
+const getNameFromProfile = (data) => {
+  if (!data || typeof data !== "object") return "";
+
+  const candidates = [
+    data.nama_lengkap,
+    data.nama_asesi,
+    data.nama,
+    data.full_name,
+    data.profile?.nama_lengkap,
+    data.asesi?.nama_lengkap,
+  ];
+
+  return candidates.find(isValidDisplayName)?.trim() || "";
+};
+
 const getStoredName = () => {
   try {
     const storedUser = localStorage.getItem("user");
-    if (!storedUser) return "Asesi";
+    if (!storedUser) return "";
 
     const parsedUser = JSON.parse(storedUser);
-    return (
-      parsedUser.name ||
-      parsedUser.nama ||
-      parsedUser.nama_lengkap ||
-      parsedUser.username ||
-      "Asesi"
-    );
+
+    // Jangan mengambil username karena pada akun Asesi nilainya adalah NIK.
+    return getNameFromProfile(parsedUser);
   } catch (error) {
     console.error("Gagal membaca data user Asesi:", error);
-    return "Asesi";
+    return "";
   }
 };
 
 const AsesiNavbar = ({
   profile = null,
   description = "Pantau skema sertifikasi, jadwal, pembayaran, dan perkembangan asesmen Anda.",
-  fetchProfile = true,
 }) => {
   const navigate = useNavigate();
-  const [userName, setUserName] = useState(getStoredName);
+  const [userName, setUserName] = useState(() => getStoredName() || "Asesi");
 
   useEffect(() => {
-    if (profile?.nama_lengkap) {
-      setUserName(profile.nama_lengkap);
-      return;
-    }
-
-    if (!fetchProfile) return;
-
     let isMounted = true;
+    const profileName = getNameFromProfile(profile);
+
+    if (profileName) {
+      setUserName(profileName);
+      return () => {
+        isMounted = false;
+      };
+    }
 
     const loadProfile = async () => {
       try {
         const response = await api.get("/asesi/profile");
-        const profileData = response.data?.data || response.data || {};
-        const name =
-          profileData.nama_lengkap ||
-          profileData.username ||
-          profileData.nama;
+        const responseData = response?.data?.data || response?.data || {};
+        const name = getNameFromProfile(responseData);
 
         if (isMounted && name) {
           setUserName(name);
         }
       } catch (error) {
-        console.error("Gagal mengambil identitas Asesi:", error);
+        console.error("Gagal mengambil nama Asesi:", error);
+
+        if (isMounted) {
+          setUserName(getStoredName() || "Asesi");
+        }
       }
     };
 
@@ -62,7 +86,7 @@ const AsesiNavbar = ({
     return () => {
       isMounted = false;
     };
-  }, [profile, fetchProfile]);
+  }, [profile]);
 
   const initial = userName?.trim()?.charAt(0)?.toUpperCase() || "A";
 
