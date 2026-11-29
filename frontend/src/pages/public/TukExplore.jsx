@@ -1,13 +1,9 @@
-
 import React, { useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import axios from "axios";
 import {
-  ArrowLeft,
   Search,
   Loader2,
-  MapPin,
   AlertCircle,
   X,
 } from "lucide-react";
@@ -20,16 +16,6 @@ export default function TukExplore() {
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
   const [error, setError] = useState("");
-  const navigate = useNavigate();
-
-  const handleBackToHome = () => {
-    sessionStorage.setItem(
-      "simlsp-home-scroll-target",
-      "tuk-section"
-    );
-
-    navigate("/");
-  };
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -98,75 +84,72 @@ export default function TukExplore() {
   }, [tukList, searchTerm]);
 
   return (
-    <main className="relative min-h-screen overflow-hidden bg-slate-50/70 pb-24 pt-5">
+    <main className="min-h-screen bg-slate-50/70 pb-24 pt-10">
       <div className="pointer-events-none absolute left-0 top-0 -z-10 h-[380px] w-full bg-gradient-to-b from-white to-transparent" />
 
       <div className="mx-auto max-w-7xl px-6">
-        <button
-          type="button"
-          onClick={handleBackToHome}
-          className="group mb-8 flex items-center gap-2 text-[10px] font-black uppercase tracking-widest text-[#071E3D] transition-colors hover:text-[#CC6B27]"
-        >
-          <ArrowLeft
-            size={14}
-            className="transition-transform group-hover:-translate-x-1"
-          />
-
-          Kembali ke Beranda
-        </button>
-
-        <div className="mb-10 w-full max-w-[430px]">
-          <label
-            htmlFor="search-tuk"
-            className="mb-2 block text-[10px] font-bold uppercase tracking-widest text-[#182D4A]/55"
-          >
-            Cari Tempat Uji Kompetensi
-          </label>
-
-          <div className="relative">
-            <Search
-              className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"
-              size={19}
-            />
-
-            <input
-              id="search-tuk"
-              type="text"
-              placeholder="Cari nama, jenis, atau lokasi TUK..."
-              className="w-full rounded-xl border border-slate-200 bg-white py-3.5 pl-12 pr-11 text-sm font-semibold text-[#071E3D] shadow-sm outline-none transition-colors placeholder:font-medium placeholder:text-slate-400 focus:border-[#CC6B27]"
-              value={searchTerm}
-              onChange={(event) => setSearchTerm(event.target.value)}
-            />
-
-            {searchTerm && (
-              <button
-                type="button"
-                onClick={() => setSearchTerm("")}
-                aria-label="Hapus pencarian"
-                className="absolute right-3 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-400 transition-colors hover:bg-slate-100 hover:text-[#CC6B27]"
-              >
-                <X size={16} />
-              </button>
-            )}
-          </div>
-        </div>
-
-        <div className="mb-6 flex flex-col gap-3 border-b border-[#071E3D]/10 pb-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-2 text-[#071E3D]">
-            <MapPin size={17} className="text-[#CC6B27]" />
-
-            <h2 className="text-sm font-bold">
-              Daftar Tempat Uji Kompetensi
-            </h2>
-          </div>
-
-          {!loading && !error && (
-            <p className="text-[11px] font-semibold text-slate-400">
-              Menampilkan {filteredTuk.length} dari {tukList.length} TUK
+        {/* Header Editorial Langsung di Paling Atas (Sama seperti AssessorExplore) */}
+        <div className="mb-8 flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
+          <div className="flex-1">
+            <h1 className="mt-1.5 text-3xl font-black tracking-tight text-[#071E3D] md:text-4xl">
+              Tempat Uji Kompetensi
+            </h1>
+            <p className="mt-2 text-sm font-medium leading-relaxed text-slate-500">
+              Kenali lokasi Tempat Uji Kompetensi yang terdaftar untuk mendukung
+              pelaksanaan sertifikasi kompetensi.
             </p>
-          )}
+          </div>
+
+          <div className="w-full shrink-0 lg:w-[340px]">
+            <label
+              htmlFor="search-tuk"
+              className="mb-2 block text-[10px] font-bold uppercase tracking-widest text-[#182D4A]/55"
+            >
+              Cari TUK
+            </label>
+
+            <div className="relative">
+              <Search
+                className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"
+                size={18}
+              />
+
+              <input
+                id="search-tuk"
+                type="text"
+                placeholder="Nama, jenis, atau lokasi TUK..."
+                className="w-full rounded-xl border border-slate-200 bg-white py-3 pl-11 pr-10 text-sm font-semibold text-[#071E3D] shadow-2xs outline-none transition-colors placeholder:font-medium placeholder:text-slate-400 focus:border-[#CC6B27]"
+                value={searchTerm}
+                onChange={(event) => setSearchTerm(event.target.value)}
+              />
+
+              {searchTerm && (
+                <button
+                  type="button"
+                  onClick={() => setSearchTerm("")}
+                  aria-label="Hapus pencarian"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-400 transition-colors hover:bg-slate-100 hover:text-[#CC6B27]"
+                >
+                  <X size={15} />
+                </button>
+              )}
+            </div>
+          </div>
         </div>
 
+        {/* Counter Ringkas */}
+        {!loading && !error && (
+          <div className="mb-6">
+            <p className="text-sm font-medium text-slate-600">
+              <span className="font-black text-[#071E3D]">
+                {filteredTuk.length}
+              </span>{" "}
+              tempat uji kompetensi terdaftar
+            </p>
+          </div>
+        )}
+
+        {/* Konten Utama */}
         {loading ? (
           <div className="flex flex-col items-center justify-center py-32">
             <Loader2
@@ -179,7 +162,7 @@ export default function TukExplore() {
             </p>
           </div>
         ) : error ? (
-          <div className="rounded-xl border border-red-100 bg-white px-6 py-16 text-center shadow-sm">
+          <div className="rounded-2xl border border-red-100 bg-white px-6 py-16 text-center shadow-sm">
             <AlertCircle
               className="mx-auto mb-4 text-red-400"
               size={42}
@@ -190,7 +173,7 @@ export default function TukExplore() {
             <button
               type="button"
               onClick={() => window.location.reload()}
-              className="mt-5 rounded-lg bg-[#071E3D] px-5 py-2.5 text-[11px] font-bold uppercase tracking-wider text-white transition-colors hover:bg-[#CC6B27]"
+              className="mt-5 rounded-xl bg-[#071E3D] px-5 py-2.5 text-[11px] font-bold uppercase tracking-wider text-white transition-colors hover:bg-[#CC6B27]"
             >
               Muat Ulang
             </button>
@@ -227,14 +210,14 @@ export default function TukExplore() {
             </AnimatePresence>
           </motion.div>
         ) : (
-          <div className="rounded-xl border border-dashed border-slate-200 bg-white px-6 py-20 text-center">
-            <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-lg bg-[#CC6B27]/10 text-[#CC6B27]">
+          <div className="rounded-2xl border border-dashed border-slate-200 bg-white px-6 py-20 text-center">
+            <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-[#CC6B27]/10 text-[#CC6B27]">
               <Search size={23} />
             </div>
 
-            <h3 className="text-base font-bold text-[#071E3D]">
+            <h2 className="text-base font-bold text-[#071E3D]">
               TUK tidak ditemukan
-            </h3>
+            </h2>
 
             <p className="mt-2 text-sm text-slate-500">
               Tidak ada TUK yang sesuai dengan kata kunci pencarian.
@@ -244,7 +227,7 @@ export default function TukExplore() {
               <button
                 type="button"
                 onClick={() => setSearchTerm("")}
-                className="mt-5 rounded-lg bg-[#071E3D] px-5 py-2.5 text-[11px] font-bold uppercase tracking-wider text-white transition-colors hover:bg-[#CC6B27]"
+                className="mt-5 rounded-xl bg-[#071E3D] px-5 py-2.5 text-[11px] font-bold uppercase tracking-wider text-white transition-colors hover:bg-[#CC6B27]"
               >
                 Hapus Pencarian
               </button>

@@ -55,7 +55,7 @@ export default function AssessorList() {
     };
   }, []);
 
-  const displayedAssessors = assessors.slice(0, 6);
+  const displayedAssessors = assessors.slice(0, 3);
 
   return (
     <section

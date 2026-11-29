@@ -1,10 +1,10 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import api from "../../services/api";
 import { notifikasi } from "../../components/ui/notifikasi";
 import {
   Search, Plus, Eye, Edit2, Trash2, X, Save, FileText,
   Filter, Loader2, ChevronLeft, ChevronRight,
-  ClipboardList, BadgeCheck, FileCheck2, RefreshCcw
+  ClipboardList, BadgeCheck, FileCheck2
 } from "lucide-react";
 
 const ALLOWED_FILE_TYPES = ["application/pdf", "image/jpeg", "image/png"];
@@ -27,6 +27,7 @@ const DokumenMutu = () => {
   const [selectedItem, setSelectedItem] = useState(null);
   const [pagination, setPagination] = useState({ page: 1, limit: 10 });
   const [errors, setErrors] = useState({});
+  const tableTopRef = useRef(null);
 
   const initialFormState = {
     jenis_dokumen: "", kategori: "", nama_dokumen: "", deskripsi: "",
@@ -39,6 +40,10 @@ const DokumenMutu = () => {
   const [showFullPreviewUtama, setShowFullPreviewUtama] = useState(false);
   const [previewUrlPendukung, setPreviewUrlPendukung] = useState(null);
   const [showFullPreviewPendukung, setShowFullPreviewPendukung] = useState(false);
+
+  const scrollToTableTop = () => {
+    tableTopRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
 
   const fetchData = async () => {
     setLoading(true);
@@ -168,7 +173,7 @@ const DokumenMutu = () => {
     const docError = validateDocumentFile(files.file_dokumen, "Dokumen utama");
     if (docError) return notifikasi.peringatan("Format File Tidak Valid", docError);
     if (modalType === "create" && !files.file_dokumen) return notifikasi.peringatan("Dokumen Utama Wajib", "Silakan pilih file dokumen utama.");
-    
+
     if (modalType === "edit") {
       const confirm = await notifikasi.konfirmasi("Konfirmasi", "Yakin menyimpan perubahan?", "Ya, Simpan", "Batal");
       if (!confirm.isConfirmed) return;
@@ -218,6 +223,17 @@ const DokumenMutu = () => {
   const totalPages = Math.ceil(filteredData.length / pagination.limit) || 1;
   const paginatedData = filteredData.slice((pagination.page - 1) * pagination.limit, pagination.page * pagination.limit);
 
+  const handlePageChange = (newPage) => {
+    if (newPage < 1 || newPage > totalPages) return;
+    setPagination((prev) => ({ ...prev, page: newPage }));
+    scrollToTableTop();
+  };
+
+  const handleLimitChange = (newLimit) => {
+    setPagination({ page: 1, limit: Number(newLimit) });
+    scrollToTableTop();
+  };
+
   return (
     <div className="min-h-screen bg-[#FAFAFA] p-6 md:p-8 flex flex-col gap-6">
 
@@ -229,28 +245,50 @@ const DokumenMutu = () => {
       </div>
 
       {/* CARD TABEL */}
-      <div className="bg-white border border-[#071E3D]/10 rounded-xl shadow-sm p-6 flex flex-col gap-4">
-        
+      <div ref={tableTopRef} className="scroll-mt-24 bg-white border border-[#071E3D]/10 rounded-xl shadow-sm p-6 flex flex-col gap-4">
+
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between mb-2">
           <h4 className="m-0 flex items-center gap-2 text-[16px] font-bold text-[#071E3D]">
             <FileText size={18} className="text-[#CC6B27]" /> Daftar Dokumen Mutu
           </h4>
-            <button type="button" onClick={() => openModal("create")} className="flex-1 inline-flex items-center justify-center gap-2 rounded-lg bg-[#CC6B27] px-4 py-2.5 text-[13px] font-bold text-white shadow-sm hover:bg-[#a8561f] md:flex-none">
-              <Plus size={16} /> Tambah Dokumen
-            </button>
+          <button type="button" onClick={() => openModal("create")} className="flex-1 inline-flex items-center justify-center gap-2 rounded-lg bg-[#CC6B27] px-4 py-2.5 text-[13px] font-bold text-white shadow-sm hover:bg-[#a8561f] md:flex-none">
+            <Plus size={16} /> Tambah Dokumen
+          </button>
         </div>
 
         {/* Filters */}
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1fr_280px] mb-2">
           <div className="relative w-full group">
             <Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#182D4A]/50 group-focus-within:text-[#CC6B27]" />
-            <input type="text" placeholder="Cari Nama atau No. Dokumen..." value={searchTerm} onChange={(e) => { setSearchTerm(e.target.value); setPagination((p) => ({ ...p, page: 1 })); }} className="w-full rounded-lg border border-[#071E3D]/20 bg-[#FAFAFA] focus:bg-white py-2.5 pl-10 pr-4 text-[13px] outline-none focus:border-[#CC6B27] focus:ring-2 focus:ring-[#CC6B27]/10 transition-all" />
+            <input
+              type="text"
+              placeholder="Cari Nama atau No. Dokumen..."
+              value={searchTerm}
+              onChange={(e) => {
+                setSearchTerm(e.target.value);
+                setPagination((p) => ({ ...p, page: 1 }));
+                scrollToTableTop();
+              }}
+              className="w-full rounded-lg border border-[#071E3D]/20 bg-[#FAFAFA] focus:bg-white py-2.5 pl-10 pr-4 text-[13px] outline-none focus:border-[#CC6B27] focus:ring-2 focus:ring-[#CC6B27]/10 transition-all"
+            />
           </div>
           <div className="relative w-full group">
             <Filter size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#182D4A]/50 group-focus-within:text-[#CC6B27]" />
-            <select value={filterJenis} onChange={(e) => { setFilterJenis(e.target.value); setPagination((p) => ({ ...p, page: 1 })); }} className="w-full rounded-lg border border-[#071E3D]/20 bg-[#FAFAFA] focus:bg-white py-2.5 pl-10 pr-4 text-[13px] font-bold outline-none focus:border-[#CC6B27] focus:ring-2 focus:ring-[#CC6B27]/10 appearance-none transition-all">
+            <select
+              value={filterJenis}
+              onChange={(e) => {
+                setFilterJenis(e.target.value);
+                setPagination((p) => ({ ...p, page: 1 }));
+                scrollToTableTop();
+              }}
+              className="w-full rounded-lg border border-[#071E3D]/20 bg-[#FAFAFA] focus:bg-white py-2.5 pl-10 pr-4 text-[13px] font-bold outline-none focus:border-[#CC6B27] focus:ring-2 focus:ring-[#CC6B27]/10 appearance-none transition-all"
+            >
               <option value="">Semua Jenis Dokumen</option>
-              <option value="kebijakan_mutu">Kebijakan Mutu</option><option value="manual_mutu">Manual Mutu</option><option value="standar_mutu">Standar Mutu</option><option value="formulir_mutu">Formulir Mutu</option><option value="referensi">Referensi</option>
+              <option value="kebijakan_mutu">Kebijakan Mutu</option>
+              <option value="manual_mutu">Manual Mutu</option>
+              <option value="standar_mutu">Standar Mutu</option>
+              <option value="formulir_mutu">Formulir Mutu</option>
+              <option value="referensi">Referensi</option>
             </select>
           </div>
         </div>
@@ -307,20 +345,64 @@ const DokumenMutu = () => {
           </table>
         </div>
 
-        {/* Pagination */}
+        {/* Pagination Feedback Style */}
         {filteredData.length > 0 && (
-          <div className="flex justify-between items-center mt-4 text-[13px] text-[#182D4A] font-medium">
-            <span>Menampilkan {((pagination.page - 1) * pagination.limit) + 1} - {Math.min(pagination.page * pagination.limit, filteredData.length)} dari {filteredData.length} data</span>
+          <div className="flex flex-col items-center justify-between gap-4 mt-4 text-[13px] font-medium text-[#182D4A] sm:flex-row">
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="flex items-center gap-2">
+                <span>Tampilkan</span>
+                <select
+                  value={pagination.limit}
+                  onChange={(e) => handleLimitChange(e.target.value)}
+                  className="rounded-lg border border-[#071E3D]/20 bg-[#FAFAFA] px-2.5 py-1 text-[13px] font-bold text-[#071E3D] outline-none transition-all focus:border-[#CC6B27] focus:bg-white"
+                >
+                  <option value={5}>5</option>
+                  <option value={10}>10</option>
+                  <option value={25}>25</option>
+                  <option value={50}>50</option>
+                </select>
+              </div>
+              <span>
+                Menampilkan {((pagination.page - 1) * pagination.limit) + 1} - {Math.min(pagination.page * pagination.limit, filteredData.length)} dari {filteredData.length} data
+              </span>
+            </div>
             <div className="flex items-center gap-2">
-              <button className="p-1.5 border border-[#071E3D]/20 rounded-md hover:bg-[#CC6B27]/10 hover:text-[#CC6B27] disabled:opacity-50 transition-all" disabled={pagination.page === 1} onClick={() => setPagination(prev => ({ ...prev, page: prev.page - 1 }))}><ChevronLeft size={18}/></button>
-              <span className="px-4 py-1.5 font-bold bg-[#FAFAFA] border border-[#071E3D]/10 rounded-md text-[#071E3D]">{pagination.page} / {totalPages}</span>
-              <button className="p-1.5 border border-[#071E3D]/20 rounded-md hover:bg-[#CC6B27]/10 hover:text-[#CC6B27] disabled:opacity-50 transition-all" disabled={pagination.page >= totalPages} onClick={() => setPagination(prev => ({ ...prev, page: prev.page + 1 }))}><ChevronRight size={18}/></button>
+              <button
+                type="button"
+                className="flex h-8 w-8 items-center justify-center rounded-full border border-[#071E3D]/15 bg-white text-[#182D4A] transition-all hover:border-[#CC6B27]/40 hover:bg-[#CC6B27]/10 hover:text-[#CC6B27] disabled:opacity-40 disabled:pointer-events-none"
+                disabled={pagination.page === 1}
+                onClick={() => handlePageChange(pagination.page - 1)}
+              >
+                <ChevronLeft size={16} />
+              </button>
+              {Array.from({ length: totalPages }, (_, idx) => idx + 1).map((pageNum) => (
+                <button
+                  key={pageNum}
+                  type="button"
+                  onClick={() => handlePageChange(pageNum)}
+                  className={`flex h-8 w-8 items-center justify-center rounded-full text-[13px] font-bold transition-all ${
+                    pagination.page === pageNum
+                      ? "bg-[#071E3D] text-white shadow-sm"
+                      : "border border-[#071E3D]/15 bg-white text-[#182D4A] hover:border-[#CC6B27]/40 hover:bg-[#CC6B27]/10 hover:text-[#CC6B27]"
+                  }`}
+                >
+                  {pageNum}
+                </button>
+              ))}
+              <button
+                type="button"
+                className="flex h-8 w-8 items-center justify-center rounded-full border border-[#071E3D]/15 bg-white text-[#182D4A] transition-all hover:border-[#CC6B27]/40 hover:bg-[#CC6B27]/10 hover:text-[#CC6B27] disabled:opacity-40 disabled:pointer-events-none"
+                disabled={pagination.page >= totalPages}
+                onClick={() => handlePageChange(pagination.page + 1)}
+              >
+                <ChevronRight size={16} />
+              </button>
             </div>
           </div>
         )}
       </div>
 
-      {/* MODAL (Tetap sama) */}
+      {/* MODAL */}
       {showModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#071E3D]/40 p-4 backdrop-blur-sm">
           <div className="flex max-h-[95vh] w-full max-w-5xl flex-col overflow-hidden rounded-xl bg-white shadow-2xl">
@@ -333,7 +415,7 @@ const DokumenMutu = () => {
               </div>
               <button onClick={() => setShowModal(false)} className="rounded-lg p-1.5 text-[#182D4A] hover:bg-[#CC6B27]/10 hover:text-[#CC6B27]"><X size={20} /></button>
             </div>
-            
+
             <form onSubmit={handleSubmit} className="custom-scrollbar flex flex-1 flex-col overflow-y-auto">
               <div className="space-y-6 px-6 py-6">
                 <section className="overflow-hidden rounded-xl border border-[#071E3D]/10 bg-white shadow-sm">

@@ -3,11 +3,12 @@ import api from "../../services/api";
 import { notifikasi } from "../../components/ui/notifikasi";
 import {
   Search, Loader2, Download, Filter, Calendar, FileText,
-  CheckCircle, XCircle, Users, Clock, ChevronLeft, ChevronRight
+  CheckCircle, XCircle, Users, Clock, ChevronLeft, ChevronRight, ChevronDown
 } from "lucide-react";
 import * as XLSX from "xlsx";
 
 const FIRST_YEAR = 2024;
+const PAGE_SIZE_OPTIONS = [5, 10, 25, 50, 100];
 
 const getDateParts = (value) => {
   if (!value) return { year: "", month: "" };
@@ -71,6 +72,23 @@ const groupSchedulesBySchema = (items) => {
   });
 
   return Array.from(groups.values());
+};
+
+const getPaginationItems = (currentPage, totalPages) => {
+  if (totalPages <= 1) return [1];
+  if (totalPages === 2) return [1, 2];
+
+  if (currentPage === 1 || currentPage === totalPages) {
+    return [1, "...", totalPages];
+  }
+
+  const items = [1];
+  if (currentPage > 2) items.push("...");
+  items.push(currentPage);
+  if (currentPage < totalPages - 1) items.push("...");
+  items.push(totalPages);
+
+  return items;
 };
 
 const LaporanSertifikasi = () => {
@@ -224,6 +242,8 @@ const LaporanSertifikasi = () => {
     (pagination.page - 1) * pagination.limit,
     pagination.page * pagination.limit
   );
+  const paginationItems = getPaginationItems(pagination.page, totalPages);
+
   const handleExportExcel = () => {
     if (filteredData.length === 0) {
       return notifikasi.peringatan("Kosong", "Tidak ada data untuk diekspor");
@@ -280,7 +300,7 @@ const LaporanSertifikasi = () => {
           <h4 className="m-0 flex items-center gap-2 text-[16px] font-bold text-[#071E3D]">
             <FileText size={18} className="text-[#CC6B27]" /> Daftar Laporan Sertifikasi
           </h4>
-          <button onClick={handleExportExcel} className="inline-flex items-center justify-center gap-2 rounded-lg border border-[#CC6B27]/50 bg-white px-4 py-2.5 text-[13px] font-bold text-[#CC6B27] shadow-sm hover:border-[#CC6B27] hover:bg-[#CC6B27]/10">
+          <button onClick={handleExportExcel} className="inline-flex items-center justify-center gap-2 rounded-lg border border-[#CC6B27]/50 bg-white px-4 py-2.5 text-[13px] font-bold text-[#CC6B27] shadow-sm hover:border-[#CC6B27] hover:bg-[#CC6B27]/10 transition-colors">
             <Download size={16} /> Download Data
           </button>
         </div>
@@ -316,17 +336,29 @@ const LaporanSertifikasi = () => {
           </div>
         </div>
 
-        {/* TABEL LAPORAN DENGAN PENGELOMPOKAN SKEMA */}
-        <div className="overflow-x-auto rounded-lg border border-[#071E3D]/10">
+        {/* TABEL BERSIH TANPA GARIS VERTIKAL, DENGAN PEMISAH ANTAR-SKEMA YANG JELAS */}
+        <div className="max-h-[480px] overflow-auto rounded-lg border border-[#071E3D]/10">
           <table className="w-full text-left border-collapse min-w-[1120px] bg-white">
-            <thead>
+            <thead className="sticky top-0 z-10">
               <tr>
-                <th className="min-w-[220px] border-b-4 border-[#CC6B27] bg-[#071E3D] px-4 py-3.5 text-[12px] font-semibold uppercase tracking-wider text-[#FAFAFA]">Skema</th>
-                <th className="min-w-[330px] border-b-4 border-[#CC6B27] bg-[#071E3D] px-4 py-3.5 text-[12px] font-semibold uppercase tracking-wider text-[#FAFAFA]">Jadwal Pelaksanaan</th>
-                <th className="border-b-4 border-[#CC6B27] bg-[#071E3D] px-4 py-3.5 text-center text-[12px] font-semibold uppercase tracking-wider text-[#FAFAFA]">Total Asesi</th>
-                <th className="border-b-4 border-[#CC6B27] bg-[#071E3D] px-4 py-3.5 text-center text-[12px] font-semibold uppercase tracking-wider text-[#FAFAFA]">Terjadwal</th>
-                <th className="border-b-4 border-[#CC6B27] bg-[#071E3D] px-4 py-3.5 text-center text-[12px] font-semibold uppercase tracking-wider text-[#FAFAFA]">Kompeten</th>
-                <th className="border-b-4 border-[#CC6B27] bg-[#071E3D] px-4 py-3.5 text-center text-[12px] font-semibold uppercase tracking-wider text-[#FAFAFA]">Belum Kompeten</th>
+                <th className="min-w-[230px] border-b-4 border-[#CC6B27] bg-[#071E3D] px-5 py-3.5 text-[12px] font-semibold uppercase tracking-wider text-[#FAFAFA]">
+                  Skema Sertifikasi
+                </th>
+                <th className="min-w-[340px] border-b-4 border-[#CC6B27] bg-[#071E3D] px-5 py-3.5 text-[12px] font-semibold uppercase tracking-wider text-[#FAFAFA]">
+                  Jadwal Pelaksanaan
+                </th>
+                <th className="w-[130px] border-b-4 border-[#CC6B27] bg-[#071E3D] px-4 py-3.5 text-center text-[12px] font-semibold uppercase tracking-wider text-[#FAFAFA]">
+                  Total Asesi
+                </th>
+                <th className="w-[130px] border-b-4 border-[#CC6B27] bg-[#071E3D] px-4 py-3.5 text-center text-[12px] font-semibold uppercase tracking-wider text-[#FAFAFA]">
+                  Terjadwal
+                </th>
+                <th className="w-[130px] border-b-4 border-[#CC6B27] bg-[#071E3D] px-4 py-3.5 text-center text-[12px] font-semibold uppercase tracking-wider text-[#FAFAFA]">
+                  Kompeten
+                </th>
+                <th className="w-[155px] border-b-4 border-[#CC6B27] bg-[#071E3D] px-4 py-3.5 text-center text-[12px] font-semibold uppercase tracking-wider text-[#FAFAFA]">
+                  Belum Kompeten
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -338,37 +370,65 @@ const LaporanSertifikasi = () => {
                   </td>
                 </tr>
               ) : currentGroups.length > 0 ? (
-                (() => {
-                  return currentGroups.map((group) => (
-                    <React.Fragment key={group.key}>
-                      {group.schedules.map((item, scheduleIndex) => {
-                        return (
-                          <tr key={item.id || `${group.key}-${scheduleIndex}`} className="border-b border-[#071E3D]/5 transition-colors hover:bg-[#CC6B27]/5">
-                            {scheduleIndex === 0 && (
-                              <td rowSpan={group.schedules.length} className="min-w-[220px] align-middle border-r border-[#071E3D]/5 bg-white px-5 py-4">
-                                <div className="text-[14px] font-black leading-relaxed text-[#071E3D]">{group.nama_skema}</div>
-                              </td>
-                            )}
-                            <td className="px-4 py-3.5">
-                              <div className="text-[13.5px] font-bold text-[#071E3D]">{item.nama_pelaksanaan}</div>
-                              <div className="mt-2 flex flex-col items-start gap-1.5 text-[11px] font-semibold text-[#182D4A]/75">
-                                <span className="inline-flex items-center gap-1.5 rounded-md border border-[#071E3D]/10 bg-white px-2 py-1">
-                                  <Calendar size={12} className="shrink-0 text-[#CC6B27]" />
-                                  {formatDateRange(item.tanggal, item.tanggal_akhir)}
-                                </span>
-                                <span className="inline-flex rounded-md border border-[#CC6B27]/20 bg-orange-50 px-2 py-1 text-[#CC6B27]">{item.tuk}</span>
+                currentGroups.map((group) => (
+                  <React.Fragment key={group.key}>
+                    {group.schedules.map((item, scheduleIndex) => {
+                      const isFirstInGroup = scheduleIndex === 0;
+                      const isLastInGroup = scheduleIndex === group.schedules.length - 1;
+                      // Garis tipis antar-jadwal dalam 1 skema, garis tegas (2px) di akhir setiap kelompok skema
+                      const bottomDivider = isLastInGroup
+                        ? "border-b-2 border-[#071E3D]/25"
+                        : "border-b border-[#071E3D]/10";
+
+                      return (
+                        <tr
+                          key={item.id || `${group.key}-${scheduleIndex}`}
+                          className="transition-colors hover:bg-[#CC6B27]/5"
+                        >
+                          {isFirstInGroup && (
+                            <td
+                              rowSpan={group.schedules.length}
+                              className="min-w-[230px] align-top border-b-2 border-[#071E3D]/25 bg-white px-5 py-4"
+                            >
+                              <div className="text-[14px] font-extrabold leading-relaxed text-[#071E3D]">
+                                {group.nama_skema}
                               </div>
+                              <span className="mt-2 inline-block rounded-md border border-[#071E3D]/10 bg-[#FAFAFA] px-2.5 py-0.5 text-[11px] font-semibold text-[#182D4A]/70">
+                                {group.schedules.length} Jadwal Pelaksanaan
+                              </span>
                             </td>
-                            <td className="px-4 py-3.5 text-center"><NumberBadge value={item.total_asesi} tone="navy" /></td>
-                            <td className="px-4 py-3.5 text-center"><NumberBadge value={item.terjadwal} tone="orange" /></td>
-                            <td className="px-4 py-3.5 text-center"><NumberBadge value={item.kompeten} tone="green" /></td>
-                            <td className="px-4 py-3.5 text-center"><NumberBadge value={item.belum_kompeten} tone="red" /></td>
-                          </tr>
-                        );
-                      })}
-                    </React.Fragment>
-                  ));
-                })()
+                          )}
+                          <td className={`px-5 py-3.5 ${bottomDivider}`}>
+                            <div className="text-[13.5px] font-bold text-[#071E3D]">
+                              {item.nama_pelaksanaan}
+                            </div>
+                            <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[11px] font-semibold text-[#182D4A]/75">
+                              <span className="inline-flex items-center gap-1.5 rounded-md border border-[#071E3D]/10 bg-[#FAFAFA] px-2.5 py-1">
+                                <Calendar size={12} className="shrink-0 text-[#CC6B27]" />
+                                {formatDateRange(item.tanggal, item.tanggal_akhir)}
+                              </span>
+                              <span className="inline-flex rounded-md border border-[#CC6B27]/20 bg-orange-50 px-2.5 py-1 text-[#CC6B27]">
+                                {item.tuk}
+                              </span>
+                            </div>
+                          </td>
+                          <td className={`px-4 py-3.5 text-center ${bottomDivider}`}>
+                            <NumberBadge value={item.total_asesi} tone="navy" />
+                          </td>
+                          <td className={`px-4 py-3.5 text-center ${bottomDivider}`}>
+                            <NumberBadge value={item.terjadwal} tone="orange" />
+                          </td>
+                          <td className={`px-4 py-3.5 text-center ${bottomDivider}`}>
+                            <NumberBadge value={item.kompeten} tone="green" />
+                          </td>
+                          <td className={`px-4 py-3.5 text-center ${bottomDivider}`}>
+                            <NumberBadge value={item.belum_kompeten} tone="red" />
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </React.Fragment>
+                ))
               ) : (
                 <tr>
                   <td colSpan="6" className="py-16 text-center">
@@ -379,32 +439,124 @@ const LaporanSertifikasi = () => {
               )}
             </tbody>
             {!loading && filteredData.length > 0 && (
-              <tfoot className="bg-[#FAFAFA]">
-                <tr>
-                  <td colSpan="2" className="border-t-2 border-[#071E3D]/10 px-5 py-4 text-right text-[12px] font-black uppercase tracking-wider text-[#071E3D]">Total Keseluruhan:</td>
-                  <td className="border-t-2 border-[#071E3D]/10 px-5 py-4 text-center text-[16px] font-black text-[#071E3D]">{sumAsesi}</td>
-                  <td className="border-t-2 border-[#071E3D]/10 px-5 py-4 text-center text-[16px] font-black text-[#CC6B27]">{sumTerjadwal}</td>
-                  <td className="border-t-2 border-[#071E3D]/10 px-5 py-4 text-center text-[16px] font-black text-green-600">{sumKompeten}</td>
-                  <td className="border-t-2 border-[#071E3D]/10 px-5 py-4 text-center text-[16px] font-black text-red-600">{sumBelumKompeten}</td>
+              <tfoot className="sticky bottom-0 z-10 bg-[#FAFAFA] shadow-[0_-1px_4px_rgba(7,30,61,0.06)]">
+                <tr className="border-t-2 border-[#071E3D]/20">
+                  <td colSpan="2" className="px-5 py-3.5 text-right text-[12px] font-black uppercase tracking-wider text-[#071E3D]">
+                    Total Keseluruhan:
+                  </td>
+                  <td className="px-4 py-3.5 text-center text-[16px] font-black text-[#071E3D]">{sumAsesi}</td>
+                  <td className="px-4 py-3.5 text-center text-[16px] font-black text-[#CC6B27]">{sumTerjadwal}</td>
+                  <td className="px-4 py-3.5 text-center text-[16px] font-black text-green-600">{sumKompeten}</td>
+                  <td className="px-4 py-3.5 text-center text-[16px] font-black text-red-600">{sumBelumKompeten}</td>
                 </tr>
               </tfoot>
             )}
           </table>
         </div>
 
-        {/* PAGINATION BERDASARKAN KELOMPOK SKEMA */}
+        {/* PAGINATION */}
         {groupedData.length > 0 && (
-          <div className="flex justify-between items-center mt-4 text-[13px] text-[#182D4A] font-medium">
-            <span>Menampilkan {((pagination.page - 1) * pagination.limit) + 1} - {Math.min(pagination.page * pagination.limit, groupedData.length)} dari {groupedData.length} skema</span>
-            <div className="flex items-center gap-2">
-              <button className="p-1.5 border border-[#071E3D]/20 rounded-md hover:bg-[#CC6B27]/10 hover:text-[#CC6B27] hover:border-[#CC6B27]/30 disabled:opacity-50 transition-all" disabled={pagination.page === 1} onClick={() => setPagination((prev) => ({ ...prev, page: prev.page - 1 }))}><ChevronLeft size={18}/></button>
-              <span className="px-4 py-1.5 font-bold bg-[#FAFAFA] border border-[#071E3D]/10 rounded-md text-[#071E3D]">{pagination.page} / {totalPages}</span>
-              <button className="p-1.5 border border-[#071E3D]/20 rounded-md hover:bg-[#CC6B27]/10 hover:text-[#CC6B27] hover:border-[#CC6B27]/30 disabled:opacity-50 transition-all" disabled={pagination.page >= totalPages} onClick={() => setPagination((prev) => ({ ...prev, page: prev.page + 1 }))}><ChevronRight size={18}/></button>
+          <div className="mt-2 flex flex-col gap-3 rounded-xl border border-[#071E3D]/10 bg-[#FAFAFA] px-4 py-3 text-[13px] font-medium text-[#182D4A] sm:flex-row sm:items-center sm:justify-between">
+            {/* Kiri: Dropdown Tampilkan Data + Info Jumlah */}
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="flex items-center gap-2">
+                <span className="text-[12.5px] font-semibold text-[#182D4A]/70">Tampilkan</span>
+                <div className="relative inline-flex items-center">
+                  <select
+                    value={pagination.limit}
+                    onChange={(e) =>
+                      setPagination({ page: 1, limit: Number(e.target.value) })
+                    }
+                    aria-label="Jumlah data per halaman"
+                    className="cursor-pointer appearance-none rounded-lg border border-[#071E3D]/20 bg-white py-1.5 pl-3 pr-8 text-[13px] font-bold text-[#071E3D] shadow-2xs outline-none transition-all duration-200 hover:border-[#CC6B27] hover:bg-orange-50/40 focus:border-[#071E3D] focus:ring-2 focus:ring-[#071E3D]/10"
+                  >
+                    {PAGE_SIZE_OPTIONS.map((opt) => (
+                      <option key={opt} value={opt}>
+                        {opt}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown
+                    size={15}
+                    className="pointer-events-none absolute right-2.5 text-[#071E3D]/70"
+                  />
+                </div>
+              </div>
+
+              <span className="hidden h-4 w-[1px] bg-[#071E3D]/15 sm:inline-block" />
+
+              <span className="text-[13px] text-[#182D4A]/80">
+                Menampilkan{" "}
+                <strong className="font-bold text-[#071E3D]">
+                  {(pagination.page - 1) * pagination.limit + 1}
+                </strong>{" "}
+                -{" "}
+                <strong className="font-bold text-[#071E3D]">
+                  {Math.min(pagination.page * pagination.limit, groupedData.length)}
+                </strong>{" "}
+                dari{" "}
+                <strong className="font-bold text-[#071E3D]">
+                  {groupedData.length}
+                </strong>{" "}
+                skema
+              </span>
+            </div>
+
+            {/* Kanan: Navigasi Halaman dengan Min, Ellipsis (...), Max & Aktif Bulat Navy (#071E3D) Tanpa Ring Biru Muda */}
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                className="flex h-8 w-8 items-center justify-center rounded-full border border-[#071E3D]/20 bg-white text-[#071E3D] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#CC6B27] hover:bg-[#CC6B27]/10 hover:text-[#CC6B27] active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:translate-y-0 disabled:hover:border-[#071E3D]/20 disabled:hover:bg-white disabled:hover:text-[#071E3D]"
+                disabled={pagination.page === 1}
+                onClick={() =>
+                  setPagination((prev) => ({ ...prev, page: prev.page - 1 }))
+                }
+                title="Halaman Sebelumnya"
+              >
+                <ChevronLeft size={16} />
+              </button>
+
+              {paginationItems.map((item, idx) =>
+                item === "..." ? (
+                  <span
+                    key={`ellipsis-${idx}`}
+                    className="flex h-8 min-w-[26px] select-none items-center justify-center px-1 text-[13px] font-bold tracking-widest text-[#182D4A]/50"
+                  >
+                    ...
+                  </span>
+                ) : (
+                  <button
+                    key={item}
+                    type="button"
+                    onClick={() =>
+                      setPagination((prev) => ({ ...prev, page: item }))
+                    }
+                    className={`flex h-8 w-8 items-center justify-center rounded-full text-[13px] font-bold transition-all duration-200 ${
+                      pagination.page === item
+                        ? "bg-[#071E3D] text-white shadow-sm hover:bg-[#102E59]"
+                        : "border border-[#071E3D]/15 bg-white text-[#071E3D] hover:-translate-y-0.5 hover:border-[#CC6B27] hover:bg-[#CC6B27]/10 hover:text-[#CC6B27]"
+                    }`}
+                  >
+                    {item}
+                  </button>
+                )
+              )}
+
+              <button
+                type="button"
+                className="flex h-8 w-8 items-center justify-center rounded-full border border-[#071E3D]/20 bg-white text-[#071E3D] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#CC6B27] hover:bg-[#CC6B27]/10 hover:text-[#CC6B27] active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:translate-y-0 disabled:hover:border-[#071E3D]/20 disabled:hover:bg-white disabled:hover:text-[#071E3D]"
+                disabled={pagination.page >= totalPages}
+                onClick={() =>
+                  setPagination((prev) => ({ ...prev, page: prev.page + 1 }))
+                }
+                title="Halaman Berikutnya"
+              >
+                <ChevronRight size={16} />
+              </button>
             </div>
           </div>
         )}
       </div>
-
     </div>
   );
 };
@@ -430,14 +582,14 @@ const StatCard = ({ icon, label, value, tone = "orange" }) => {
 
 function NumberBadge({ value, tone = "navy" }) {
   const tones = {
-    navy: "bg-[#071E3D]/5 text-[#071E3D] border-[#071E3D]/10",
-    orange: "bg-[#CC6B27]/10 text-[#CC6B27] border-[#CC6B27]/20",
+    navy: "bg-[#071E3D]/5 text-[#071E3D] border-[#071E3D]/15",
+    orange: "bg-[#CC6B27]/10 text-[#CC6B27] border-[#CC6B27]/25",
     green: "bg-green-50 text-green-600 border-green-200",
     red: "bg-red-50 text-red-600 border-red-200",
   };
 
   return (
-    <span className={`inline-flex min-w-[36px] items-center justify-center rounded-lg border px-3 py-1.5 text-[13px] font-bold ${tones[tone] || tones.navy}`}>
+    <span className={`inline-flex min-w-[40px] items-center justify-center rounded-lg border px-3 py-1.5 text-[13px] font-bold ${tones[tone] || tones.navy}`}>
       {value}
     </span>
   );

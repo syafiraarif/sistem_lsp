@@ -66,6 +66,7 @@ router.delete("/asesor/:id", asesorAdmin.delete);
 router.post("/import-asesor", uploadExcel.single("file"), asesorAdmin.importAsesorExcel);
 router.put("/asesor/:id/reset-password", asesorAdmin.resetPassword);
 router.get("/download-template-asesor", asesorAdmin.downloadTemplate);
+router.post("/asesor/:id/send-email", asesorAdmin.sendAccountEmail);
 
 // ======================= MANAJEMEN ASESI =======================
 router.post("/import-asesi", uploadExcel.single("file"), asesiAdmin.importAsesiExcel);
@@ -169,9 +170,10 @@ router.delete("/kelompok-pekerjaan/:id", kelompokPekerjaanController.delete);
 router.get("/banding", bandingController.getAllBanding);
 router.put("/banding/:id", bandingController.updateStatusBanding);
 
-// ======================= FR.AK.04 =======================
+// ======================= FR.AK.04 & FR.AK.03 =======================
 router.get("/fr-ak04/:id_peserta", FrAk04Controller.getFrAk04ByPeserta);
 router.get("/fr-ak04/pdf/:id_peserta", FrAk04Controller.generatePdfFrAk04);
+router.get("/fr-ak03/pdf/:id_peserta", FrAk04Controller.generatePdfFrAk03);
 
 // ======================= PESERTA JADWAL (GLOBAL & PER JADWAL) =======================
 router.get("/peserta-jadwal/global", pesertaJadwalController.getAllPesertaGlobal);
