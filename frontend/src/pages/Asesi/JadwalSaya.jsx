@@ -12,6 +12,7 @@ import {
   CalendarDays,
   CheckCircle,
   ChevronRight,
+  ChevronLeft,
   ChevronDown,
   CreditCard,
   FileText,
@@ -44,6 +45,11 @@ export default function JadwalSaya() {
   const [showFRIA05Warning, setShowFRIA05Warning] = useState(false);
   const [selectedFRIA05Item, setSelectedFRIA05Item] = useState(null);
   const [expandedScheduleId, setExpandedScheduleId] = useState(null);
+  const PAGE_SIZE_OPTIONS = [5, 10, 25, 50, 100];
+  const [pagination, setPagination] = useState({
+    page: 1,
+    limit: 5,
+  });
 
   const hasLoadedRef = useRef(false);
   const requestRunningRef = useRef(false);
@@ -1067,6 +1073,72 @@ export default function JadwalSaya() {
     pembayaran,
   ]);
 
+  const totalPages = Math.max(
+    1,
+    Math.ceil(filteredJadwal.length / pagination.limit)
+  );
+
+  const paginationItems = useMemo(() => {
+    if (totalPages <= 1) {
+      return [1];
+    }
+
+    if (pagination.page < totalPages) {
+      return pagination.page === 1
+        ? [1, "...", totalPages]
+        : [pagination.page, "...", totalPages];
+    }
+
+    if (totalPages === 2) {
+      return [1, 2];
+    }
+
+    return [totalPages - 1, totalPages];
+  }, [pagination.page, totalPages]);
+
+  const paginatedJadwal = useMemo(() => {
+    const startIndex =
+      (pagination.page - 1) * pagination.limit;
+
+    return filteredJadwal.slice(
+      startIndex,
+      startIndex + pagination.limit
+    );
+  }, [filteredJadwal, pagination.page, pagination.limit]);
+
+  useEffect(() => {
+    setPagination((prev) => {
+      const nextPage = Math.max(
+        1,
+        Math.min(
+          prev.page,
+          Math.max(
+            1,
+            Math.ceil(
+              filteredJadwal.length / prev.limit
+            )
+          )
+        )
+      );
+
+      if (nextPage === prev.page) {
+        return prev;
+      }
+
+      return {
+        ...prev,
+        page: nextPage,
+      };
+    });
+  }, [filteredJadwal.length]);
+
+  useEffect(() => {
+    setPagination((prev) => ({
+      ...prev,
+      page: 1,
+    }));
+  }, [search, filter]);
+
   const totalPaid =
     paidJadwalItems.filter(
       (item) =>
@@ -1226,8 +1298,8 @@ export default function JadwalSaya() {
                   search={search}
                 />
               ) : (
-                <div className="space-y-3">
-                  {filteredJadwal.map(
+                <div className={`${pagination.limit > 5 && paginatedJadwal.length > 0 ? "max-h-[620px] overflow-y-auto pr-1" : ""} space-y-3`}>
+                  {paginatedJadwal.map(
                     (
                       item,
                       index
@@ -1377,6 +1449,127 @@ export default function JadwalSaya() {
                 </div>
               )}
             </div>
+
+            {filteredJadwal.length > 0 && (
+              <div className="mt-5 flex flex-col gap-3 rounded-xl border border-[#071E3D]/10 bg-[#FAFAFA] px-4 py-3 text-[13px] font-medium text-[#182D4A] sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex flex-wrap items-center gap-3">
+                  <div className="flex items-center gap-2">
+                    <span className="text-[12.5px] font-semibold text-[#182D4A]/70">
+                      Tampilkan
+                    </span>
+
+                    <div className="relative inline-flex items-center">
+                      <select
+                        value={pagination.limit}
+                        onChange={(e) =>
+                          setPagination({
+                            page: 1,
+                            limit: Number(e.target.value),
+                          })
+                        }
+                        aria-label="Jumlah data per halaman"
+                        className="cursor-pointer appearance-none rounded-lg border border-[#071E3D]/20 bg-white py-1.5 pl-3 pr-8 text-[13px] font-bold text-[#071E3D] shadow-2xs outline-none transition-all duration-200 hover:border-[#CC6B27] hover:bg-orange-50/40 focus:border-[#071E3D] focus:ring-2 focus:ring-[#071E3D]/10"
+                      >
+                        {PAGE_SIZE_OPTIONS.map((opt) => (
+                          <option key={opt} value={opt}>
+                            {opt}
+                          </option>
+                        ))}
+                      </select>
+
+                      <ChevronDown
+                        size={15}
+                        className="pointer-events-none absolute right-2.5 text-[#071E3D]/70"
+                      />
+                    </div>
+                  </div>
+
+                  <span className="hidden h-4 w-[1px] bg-[#071E3D]/15 sm:inline-block" />
+
+                  <span className="text-[13px] text-[#182D4A]/80">
+                    Menampilkan{" "}
+                    <strong className="font-bold text-[#071E3D]">
+                      {(pagination.page - 1) * pagination.limit + 1}
+                    </strong>{" "}
+                    -{" "}
+                    <strong className="font-bold text-[#071E3D]">
+                      {Math.min(
+                        pagination.page * pagination.limit,
+                        filteredJadwal.length
+                      )}
+                    </strong>{" "}
+                    dari{" "}
+                    <strong className="font-bold text-[#071E3D]">
+                      {filteredJadwal.length}
+                    </strong>{" "}
+                    jadwal
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    className="flex h-8 w-8 items-center justify-center rounded-full border border-[#071E3D]/20 bg-white text-[#071E3D] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#CC6B27] hover:bg-[#CC6B27]/10 hover:text-[#CC6B27] active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:translate-y-0 disabled:hover:border-[#071E3D]/20 disabled:hover:bg-white disabled:hover:text-[#071E3D]"
+                    disabled={pagination.page === 1}
+                    onClick={() =>
+                      setPagination((prev) => ({
+                        ...prev,
+                        page: prev.page - 1,
+                      }))
+                    }
+                    title="Halaman Sebelumnya"
+                    aria-label="Halaman Sebelumnya"
+                  >
+                    <ChevronLeft size={16} />
+                  </button>
+
+                  {paginationItems.map((item, idx) =>
+                    item === "..." ? (
+                      <span
+                        key={`ellipsis-${idx}`}
+                        className="flex h-8 min-w-[26px] select-none items-center justify-center px-1 text-[13px] font-bold tracking-widest text-[#182D4A]/50"
+                      >
+                        ...
+                      </span>
+                    ) : (
+                      <button
+                        key={item}
+                        type="button"
+                        onClick={() =>
+                          setPagination((prev) => ({
+                            ...prev,
+                            page: item,
+                          }))
+                        }
+                        className={`flex h-8 w-8 items-center justify-center rounded-full text-[13px] font-bold transition-all duration-200 ${
+                          pagination.page === item
+                            ? "bg-[#071E3D] text-white shadow-sm hover:bg-[#102E59]"
+                            : "border border-[#071E3D]/15 bg-white text-[#071E3D] hover:-translate-y-0.5 hover:border-[#CC6B27] hover:bg-[#CC6B27]/10 hover:text-[#CC6B27]"
+                        }`}
+                      >
+                        {item}
+                      </button>
+                    )
+                  )}
+
+                  <button
+                    type="button"
+                    className="flex h-8 w-8 items-center justify-center rounded-full border border-[#071E3D]/20 bg-white text-[#071E3D] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#CC6B27] hover:bg-[#CC6B27]/10 hover:text-[#CC6B27] active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:translate-y-0 disabled:hover:border-[#071E3D]/20 disabled:hover:bg-white disabled:hover:text-[#071E3D]"
+                    disabled={pagination.page >= totalPages}
+                    onClick={() =>
+                      setPagination((prev) => ({
+                        ...prev,
+                        page: prev.page + 1,
+                      }))
+                    }
+                    title="Halaman Berikutnya"
+                    aria-label="Halaman Berikutnya"
+                  >
+                    <ChevronRight size={16} />
+                  </button>
+                </div>
+              </div>
+            )}
           </section>
         </div>
 

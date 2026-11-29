@@ -3,7 +3,6 @@ import { useNavigate, useLocation } from "react-router-dom";
 import axios from "axios";
 import {
   Home,
-  User,
   BookOpen,
   ClipboardList,
   Key,
@@ -17,15 +16,18 @@ import {
 import { motion, AnimatePresence } from "framer-motion";
 
 const API_BASE = import.meta.env.VITE_API_BASE || "http://localhost:3000/api";
+
 const api = axios.create({
   baseURL: API_BASE,
 });
 
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem("token");
+
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
   }
+
   return config;
 });
 
@@ -46,7 +48,10 @@ const SidebarAsesi = ({ isOpen = false, setIsOpen = () => {} }) => {
   useEffect(() => {
     const sendHeartbeat = async () => {
       const token = localStorage.getItem("token");
-      if (!token) return;
+
+      if (!token) {
+        return;
+      }
 
       try {
         await api.post("/auth/heartbeat");
@@ -57,18 +62,28 @@ const SidebarAsesi = ({ isOpen = false, setIsOpen = () => {} }) => {
           localStorage.removeItem("user");
           localStorage.removeItem("id_user");
           localStorage.removeItem("id_peserta");
-          navigate("/login", { replace: true });
+
+          navigate("/login", {
+            replace: true,
+          });
         }
       }
     };
 
     sendHeartbeat();
-    const heartbeatInterval = setInterval(sendHeartbeat, 30000);
+
+    const heartbeatInterval = setInterval(
+      sendHeartbeat,
+      30000
+    );
 
     return () => clearInterval(heartbeatInterval);
   }, [navigate]);
 
-  const isExpanded = isOpen || isHovered || isPinned;
+  const isExpanded =
+    isOpen ||
+    isHovered ||
+    isPinned;
 
   const menus = useMemo(
     () => [
@@ -77,12 +92,6 @@ const SidebarAsesi = ({ isOpen = false, setIsOpen = () => {} }) => {
         name: "Home / Dashboard",
         path: "/asesi",
         icon: <Home size={21} />,
-      },
-      {
-        id: "profile",
-        name: "Profile",
-        path: "/asesi/profile",
-        icon: <User size={21} />,
       },
       {
         id: "skema",
@@ -114,15 +123,22 @@ const SidebarAsesi = ({ isOpen = false, setIsOpen = () => {} }) => {
 
   const isActive = (path) => {
     const currentPath = location.pathname;
+
     if (path === "/asesi") {
-      return currentPath === "/asesi" || currentPath === "/asesi/dashboard";
+      return (
+        currentPath === "/asesi" ||
+        currentPath === "/asesi/dashboard"
+      );
     }
-    if (path === "/asesi/profile") {
-      return currentPath === "/asesi/profile" || currentPath.startsWith("/asesi/profile/");
-    }
+
     if (path === "/asesi/jadwal") {
-      return currentPath === "/asesi/jadwal" || currentPath.startsWith("/asesi/jadwal/") || currentPath.startsWith("/asesi/pembayaran/");
+      return (
+        currentPath === "/asesi/jadwal" ||
+        currentPath.startsWith("/asesi/jadwal/") ||
+        currentPath.startsWith("/asesi/pembayaran/")
+      );
     }
+
     if (path === "/asesi/jadwal-saya") {
       return (
         currentPath === "/asesi/jadwal-saya" ||
@@ -133,17 +149,30 @@ const SidebarAsesi = ({ isOpen = false, setIsOpen = () => {} }) => {
         currentPath.startsWith("/asesi/hasil-saya/")
       );
     }
+
     if (path === "/asesi/banding") {
-      return currentPath === "/asesi/banding" || currentPath.startsWith("/asesi/banding/");
+      return (
+        currentPath === "/asesi/banding" ||
+        currentPath.startsWith("/asesi/banding/")
+      );
     }
+
     if (path === "/asesi/ubah-password") {
-      return currentPath === "/asesi/ubah-password" || currentPath.startsWith("/asesi/ubah-password/");
+      return (
+        currentPath === "/asesi/ubah-password" ||
+        currentPath.startsWith("/asesi/ubah-password/")
+      );
     }
-    return currentPath === path || currentPath.startsWith(`${path}/`);
+
+    return (
+      currentPath === path ||
+      currentPath.startsWith(`${path}/`)
+    );
   };
 
   const handleClick = (path) => {
     navigate(path);
+
     if (window.innerWidth < 1024) {
       setIsOpen(false);
     }
@@ -153,14 +182,20 @@ const SidebarAsesi = ({ isOpen = false, setIsOpen = () => {} }) => {
     try {
       await api.post("/auth/logout");
     } catch (error) {
-      console.error("Gagal mencatat logout:", error);
+      console.error(
+        "Gagal mencatat logout:",
+        error
+      );
     } finally {
       localStorage.removeItem("token");
       localStorage.removeItem("role");
       localStorage.removeItem("user");
       localStorage.removeItem("id_user");
       localStorage.removeItem("id_peserta");
-      navigate("/login", { replace: true });
+
+      navigate("/login", {
+        replace: true,
+      });
     }
   };
 
@@ -190,6 +225,7 @@ const SidebarAsesi = ({ isOpen = false, setIsOpen = () => {} }) => {
               onClick={() => setIsOpen(false)}
               className="fixed inset-0 z-[60] bg-[#071E3D]/50 backdrop-blur-sm lg:hidden"
             />
+
             <motion.aside
               initial={{ x: "-100%" }}
               animate={{ x: 0 }}
@@ -201,7 +237,9 @@ const SidebarAsesi = ({ isOpen = false, setIsOpen = () => {} }) => {
                 menus={menus}
                 isActive={isActive}
                 handleClick={handleClick}
-                handleLogout={() => setShowLogoutModal(true)}
+                handleLogout={() =>
+                  setShowLogoutModal(true)
+                }
                 isExpanded={true}
                 onClose={() => setIsOpen(false)}
                 isPinned={false}
@@ -215,17 +253,25 @@ const SidebarAsesi = ({ isOpen = false, setIsOpen = () => {} }) => {
 
       {/* Desktop Sidebar */}
       <aside
-        onMouseEnter={() => setIsHovered(true)}
-        onMouseLeave={() => setIsHovered(false)}
+        onMouseEnter={() =>
+          setIsHovered(true)
+        }
+        onMouseLeave={() =>
+          setIsHovered(false)
+        }
         className={`fixed left-0 top-0 z-[70] hidden h-screen flex-col overflow-hidden border-r border-[#071E3D]/10 bg-white text-[#071E3D] shadow-[16px_0_40px_-30px_rgba(7,30,61,0.35)] transition-[width] duration-200 ease-linear lg:flex ${
-          isExpanded ? "w-80" : "w-24"
+          isExpanded
+            ? "w-80"
+            : "w-24"
         }`}
       >
         <SidebarContent
           menus={menus}
           isActive={isActive}
           handleClick={handleClick}
-          handleLogout={() => setShowLogoutModal(true)}
+          handleLogout={() =>
+            setShowLogoutModal(true)
+          }
           isExpanded={isExpanded}
           isPinned={isPinned}
           togglePin={togglePin}
@@ -234,7 +280,9 @@ const SidebarAsesi = ({ isOpen = false, setIsOpen = () => {} }) => {
 
       <div
         className={`hidden shrink-0 pointer-events-none transition-[width] duration-200 ease-linear lg:block ${
-          isExpanded ? "w-80" : "w-24"
+          isExpanded
+            ? "w-80"
+            : "w-24"
         }`}
       />
 
@@ -248,29 +296,46 @@ const SidebarAsesi = ({ isOpen = false, setIsOpen = () => {} }) => {
             className="fixed inset-0 z-[100] flex items-center justify-center bg-[#071E3D]/60 p-4 backdrop-blur-sm"
           >
             <motion.div
-              initial={{ scale: 0.95, y: 12 }}
-              animate={{ scale: 1, y: 0 }}
-              exit={{ scale: 0.95, y: 12 }}
-              transition={{ duration: 0.18 }}
+              initial={{
+                scale: 0.95,
+                y: 12,
+              }}
+              animate={{
+                scale: 1,
+                y: 0,
+              }}
+              exit={{
+                scale: 0.95,
+                y: 12,
+              }}
+              transition={{
+                duration: 0.18,
+              }}
               className="w-full max-w-sm rounded-xl border border-[#071E3D]/10 bg-white p-8 text-center shadow-xl"
             >
               <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-lg bg-red-50 text-red-500">
                 <LogOut size={26} />
               </div>
+
               <h2 className="mb-2 text-xl font-black text-[#071E3D]">
                 Keluar dari Sistem?
               </h2>
+
               <p className="mb-7 text-sm font-medium text-[#182D4A]/70">
                 Apakah Anda yakin ingin logout dari dashboard Asesi?
               </p>
+
               <div className="grid grid-cols-2 gap-3">
                 <button
                   type="button"
-                  onClick={() => setShowLogoutModal(false)}
+                  onClick={() =>
+                    setShowLogoutModal(false)
+                  }
                   className="rounded-lg border border-[#071E3D]/10 bg-[#FAFAFA] px-4 py-2.5 text-[12px] font-bold uppercase tracking-wider text-[#071E3D] transition-all hover:bg-slate-100"
                 >
                   Batal
                 </button>
+
                 <button
                   type="button"
                   onClick={confirmLogout}
@@ -300,34 +365,54 @@ const SidebarContent = ({
 }) => {
   return (
     <>
-      {/* HEADER LOGO - disamakan dengan Sidebar Admin */}
+      {/* HEADER LOGO */}
       <div className="flex h-[100px] shrink-0 items-center border-b border-[#071E3D]/10">
         <button
           type="button"
           onClick={togglePin}
-          title={isPinned ? "Buka Kunci Sidebar" : "Kunci Sidebar"}
+          title={
+            isPinned
+              ? "Buka Kunci Sidebar"
+              : "Kunci Sidebar"
+          }
           className="group flex h-full w-24 shrink-0 cursor-pointer items-center justify-center"
         >
           <div
             className={`relative flex h-12 w-12 items-center justify-center rounded-xl border-2 border-[#CC6B27]/50 bg-[#071E3D] text-white transition-all duration-300 ${
-              isPinned ? "scale-95 ring-2 ring-[#CC6B27]/30" : "group-hover:scale-105"
+              isPinned
+                ? "scale-95 ring-2 ring-[#CC6B27]/30"
+                : "group-hover:scale-105"
             }`}
           >
-            <Landmark size={23} strokeWidth={2.2} />
+            <Landmark
+              size={23}
+              strokeWidth={2.2}
+            />
+
             <span className="absolute -right-1.5 -top-1.5 flex h-4 w-4 items-center justify-center rounded-full border border-white bg-[#CC6B27] text-[9px] font-black text-white">
-              {isPinned ? <Pin size={9} className="fill-current" /> : "+"}
+              {isPinned ? (
+                <Pin
+                  size={9}
+                  className="fill-current"
+                />
+              ) : (
+                "+"
+              )}
             </span>
           </div>
         </button>
 
         <div
           className={`overflow-hidden whitespace-nowrap transition-opacity duration-150 ${
-            isExpanded ? "opacity-100" : "opacity-0"
+            isExpanded
+              ? "opacity-100"
+              : "opacity-0"
           }`}
         >
           <h1 className="max-w-[190px] truncate text-xl font-black uppercase leading-tight text-[#071E3D]">
             S.I.LSP
           </h1>
+
           <p className="mt-0.5 text-[10px] font-black uppercase tracking-widest text-[#CC6B27]">
             Dashboard Asesi
           </p>
@@ -349,13 +434,21 @@ const SidebarContent = ({
       <nav className="flex-1 overflow-y-auto overflow-x-hidden py-4">
         <div className="space-y-1">
           {menus.map((item) => {
-            const active = isActive(item.path);
+            const active =
+              isActive(item.path);
+
             return (
               <button
                 key={item.id}
                 type="button"
-                onClick={() => handleClick(item.path)}
-                title={!isExpanded ? item.name : ""}
+                onClick={() =>
+                  handleClick(item.path)
+                }
+                title={
+                  !isExpanded
+                    ? item.name
+                    : ""
+                }
                 className="group flex min-h-14 w-full items-center"
               >
                 <div className="flex h-14 w-24 shrink-0 items-center justify-center">
@@ -369,9 +462,12 @@ const SidebarContent = ({
                     {item.icon}
                   </div>
                 </div>
+
                 <div
                   className={`flex min-h-14 flex-1 items-center overflow-hidden pr-5 transition-opacity duration-150 ${
-                    isExpanded ? "opacity-100" : "opacity-0"
+                    isExpanded
+                      ? "opacity-100"
+                      : "opacity-0"
                   }`}
                 >
                   <span
@@ -396,17 +492,24 @@ const SidebarContent = ({
           <button
             type="button"
             onClick={handleLogout}
-            title={!isExpanded ? "Keluar" : ""}
+            title={
+              !isExpanded
+                ? "Keluar"
+                : ""
+            }
             className="flex h-12 w-12 items-center justify-center rounded-xl border border-red-100 bg-white text-red-500 shadow-sm transition-colors duration-150 hover:border-red-500 hover:bg-red-500 hover:text-white"
           >
             <LogOut size={19} />
           </button>
         </div>
+
         <button
           type="button"
           onClick={handleLogout}
           className={`mr-5 flex h-12 flex-1 items-center overflow-hidden rounded-lg text-red-500 transition-opacity duration-150 ${
-            isExpanded ? "opacity-100" : "opacity-0"
+            isExpanded
+              ? "opacity-100"
+              : "opacity-0"
           }`}
         >
           <span className="whitespace-nowrap text-[13px] font-bold">

@@ -27,6 +27,8 @@ import {
 } from "lucide-react";
 import { notifikasi } from "../../components/ui/notifikasi";
 
+const PAGE_SIZE_OPTIONS = [5, 10, 25, 50, 100];
+
 export default function JadwalAsesi() {
   const [jadwal, setJadwal] = useState([]);
   const [myJadwal, setMyJadwal] = useState([]);
@@ -37,10 +39,11 @@ export default function JadwalAsesi() {
   const [filter, setFilter] = useState("semua");
   const [error, setError] = useState("");
   const [isOpen, setIsOpen] = useState(false);
-  const [currentPage, setCurrentPage] = useState(1);
+  const [pagination, setPagination] = useState({
+    page: 1,
+    limit: 5,
+  });
   const [expandedScheduleId, setExpandedScheduleId] = useState(null);
-
-  const itemsPerPage = 3;
 
   const navigate = useNavigate();
 
@@ -59,7 +62,7 @@ export default function JadwalAsesi() {
   }, []);
 
   useEffect(() => {
-    setCurrentPage(1);
+    setPagination((prev) => ({ ...prev, page: 1 }));
   }, [search, filter]);
 
   const normalizePesertaJadwal = (item) => {
@@ -164,7 +167,7 @@ export default function JadwalAsesi() {
       );
       setJadwal(jadwalData);
       setMyJadwal(selected);
-      setCurrentPage(1);
+      setPagination((prev) => ({ ...prev, page: 1 }));
 
     } catch (err) {
       console.error(
@@ -450,40 +453,48 @@ export default function JadwalAsesi() {
     1,
     Math.ceil(
       filteredJadwal.length /
-        itemsPerPage
+        pagination.limit
     )
   );
 
-  const safeCurrentPage =
-    Math.min(
-      currentPage,
-      totalPages
-    );
+  const safeCurrentPage = Math.min(
+    pagination.page,
+    totalPages
+  );
 
   const startIndex =
     (safeCurrentPage - 1) *
-    itemsPerPage;
+    pagination.limit;
 
   const currentJadwal =
     filteredJadwal.slice(
       startIndex,
       startIndex +
-        itemsPerPage
+        pagination.limit
     );
 
   useEffect(() => {
-    if (
-      currentPage >
-      totalPages
-    ) {
-      setCurrentPage(
-        totalPages
-      );
+    if (pagination.page > totalPages) {
+      setPagination((prev) => ({
+        ...prev,
+        page: totalPages,
+      }));
     }
-  }, [
-    currentPage,
-    totalPages,
-  ]);
+  }, [pagination.page, totalPages]);
+
+  const paginationItems = useMemo(() => {
+    if (totalPages <= 1) {
+      return [1];
+    }
+
+    if (safeCurrentPage === totalPages) {
+      return totalPages === 2
+        ? [1, 2]
+        : [totalPages - 1, totalPages];
+    }
+
+    return [safeCurrentPage, "...", totalPages];
+  }, [safeCurrentPage, totalPages]);
 
   if (loading) {
     return (
@@ -604,7 +615,7 @@ export default function JadwalAsesi() {
               </div>
             </div>
 
-            <div className="p-5 md:p-6">
+            <div className="p-5 md:p-6 pb-0">
               {currentJadwal.length ===
               0 ? (
                 <EmptyState
@@ -613,7 +624,7 @@ export default function JadwalAsesi() {
                   }
                 />
               ) : (
-                <div className="space-y-3">
+                <div className={`space-y-3 ${pagination.limit > 5 ? "max-h-[620px] overflow-y-auto pr-1" : ""}`}>
                   {currentJadwal.map(
                     (
                       item,
@@ -703,28 +714,126 @@ export default function JadwalAsesi() {
                 </div>
               )}
             </div>
-          </section>
 
-          {filteredJadwal.length >
-            0 && (
-            <Pagination
-              currentPage={
-                safeCurrentPage
-              }
-              totalPages={
-                totalPages
-              }
-              totalItems={
-                filteredJadwal.length
-              }
-              itemsPerPage={
-                itemsPerPage
-              }
-              onPageChange={
-                setCurrentPage
-              }
-            />
-          )}
+            {filteredJadwal.length > 0 && (
+              <div className="mt-5 flex flex-col gap-3 rounded-xl border border-[#071E3D]/10 bg-[#FAFAFA] px-4 py-3 text-[13px] font-medium text-[#182D4A] sm:flex-row sm:items-center sm:justify-between">
+                {/* Kiri: Dropdown Tampilkan Data + Info Jumlah */}
+                <div className="flex flex-wrap items-center gap-3">
+                  <div className="flex items-center gap-2">
+                    <span className="text-[12.5px] font-semibold text-[#182D4A]/70">
+                      Tampilkan
+                    </span>
+                    <div className="relative inline-flex items-center">
+                      <select
+                        value={pagination.limit}
+                        onChange={(e) =>
+                          setPagination({
+                            page: 1,
+                            limit: Number(e.target.value),
+                          })
+                        }
+                        aria-label="Jumlah data per halaman"
+                        className="cursor-pointer appearance-none rounded-lg border border-[#071E3D]/20 bg-white py-1.5 pl-3 pr-8 text-[13px] font-bold text-[#071E3D] shadow-2xs outline-none transition-all duration-200 hover:border-[#CC6B27] hover:bg-orange-50/40 focus:border-[#071E3D] focus:ring-2 focus:ring-[#071E3D]/10"
+                      >
+                        {PAGE_SIZE_OPTIONS.map((opt) => (
+                          <option key={opt} value={opt}>
+                            {opt}
+                          </option>
+                        ))}
+                      </select>
+                      <ChevronDown
+                        size={15}
+                        className="pointer-events-none absolute right-2.5 text-[#071E3D]/70"
+                      />
+                    </div>
+                  </div>
+
+                  <span className="hidden h-4 w-[1px] bg-[#071E3D]/15 sm:inline-block" />
+
+                  <span className="text-[13px] text-[#182D4A]/80">
+                    Menampilkan{" "}
+                    <strong className="font-bold text-[#071E3D]">
+                      {(safeCurrentPage - 1) * pagination.limit + 1}
+                    </strong>{" "}
+                    -{" "}
+                    <strong className="font-bold text-[#071E3D]">
+                      {Math.min(
+                        safeCurrentPage * pagination.limit,
+                        filteredJadwal.length
+                      )}
+                    </strong>{" "}
+                    dari{" "}
+                    <strong className="font-bold text-[#071E3D]">
+                      {filteredJadwal.length}
+                    </strong>{" "}
+                    jadwal
+                  </span>
+                </div>
+
+                {/* Kanan: Navigasi Halaman */}
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    className="flex h-8 w-8 items-center justify-center rounded-full border border-[#071E3D]/20 bg-white text-[#071E3D] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#CC6B27] hover:bg-[#CC6B27]/10 hover:text-[#CC6B27] active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:translate-y-0 disabled:hover:border-[#071E3D]/20 disabled:hover:bg-white disabled:hover:text-[#071E3D]"
+                    disabled={safeCurrentPage === 1}
+                    onClick={() =>
+                      setPagination((prev) => ({
+                        ...prev,
+                        page: prev.page - 1,
+                      }))
+                    }
+                    title="Halaman Sebelumnya"
+                  >
+                    <ChevronLeft size={16} />
+                  </button>
+
+                  {paginationItems.map((item, idx) =>
+                    item === "..." ? (
+                      <span
+                        key={`ellipsis-${idx}`}
+                        className="flex h-8 min-w-[26px] select-none items-center justify-center px-1 text-[13px] font-bold tracking-widest text-[#182D4A]/50"
+                      >
+                        ...
+                      </span>
+                    ) : (
+                      <button
+                        key={item}
+                        type="button"
+                        onClick={() =>
+                          setPagination((prev) => ({
+                            ...prev,
+                            page: item,
+                          }))
+                        }
+                        className={`flex h-8 w-8 items-center justify-center rounded-full text-[13px] font-bold transition-all duration-200 ${
+                          safeCurrentPage === item
+                            ? "bg-[#071E3D] text-white shadow-sm hover:bg-[#102E59]"
+                            : "border border-[#071E3D]/15 bg-white text-[#071E3D] hover:-translate-y-0.5 hover:border-[#CC6B27] hover:bg-[#CC6B27]/10 hover:text-[#CC6B27]"
+                        }`}
+                      >
+                        {item}
+                      </button>
+                    )
+                  )}
+
+                  <button
+                    type="button"
+                    className="flex h-8 w-8 items-center justify-center rounded-full border border-[#071E3D]/20 bg-white text-[#071E3D] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#CC6B27] hover:bg-[#CC6B27]/10 hover:text-[#CC6B27] active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:translate-y-0 disabled:hover:border-[#071E3D]/20 disabled:hover:bg-white disabled:hover:text-[#071E3D]"
+                    disabled={safeCurrentPage >= totalPages}
+                    onClick={() =>
+                      setPagination((prev) => ({
+                        ...prev,
+                        page: prev.page + 1,
+                      }))
+                    }
+                    title="Halaman Berikutnya"
+                  >
+                    <ChevronRight size={16} />
+                  </button>
+                </div>
+              </div>
+            )}
+          </section>
           </div>
         </main>
       </div>
@@ -1046,119 +1155,6 @@ function StatusBadge({
     >
       {label}
     </span>
-  );
-}
-
-function Pagination({
-  currentPage,
-  totalPages,
-  totalItems,
-  itemsPerPage,
-  onPageChange,
-}) {
-  if (totalPages <= 1) {
-    return null;
-  }
-
-  const pages = Array.from(
-    {
-      length:
-        totalPages,
-    },
-    (_, index) =>
-      index + 1
-  );
-
-  const startItem =
-    (currentPage - 1) *
-      itemsPerPage +
-    1;
-
-  const endItem =
-    Math.min(
-      currentPage *
-        itemsPerPage,
-      totalItems
-    );
-
-  return (
-    <section className="rounded-xl border border-[#071E3D]/10 bg-white px-5 py-4 shadow-sm">
-      <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-        <p className="text-[12px] font-medium text-[#182D4A]/60">
-          Menampilkan{" "}
-          <span className="font-bold text-[#071E3D]">
-            {startItem}-
-            {endItem}
-          </span>{" "}
-          dari{" "}
-          <span className="font-bold text-[#071E3D]">
-            {totalItems}
-          </span>{" "}
-          jadwal
-        </p>
-
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() =>
-              onPageChange(
-                currentPage - 1
-              )
-            }
-            disabled={
-              currentPage === 1
-            }
-            className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#071E3D]/20 bg-white text-[#071E3D] transition-all hover:border-[#CC6B27] hover:text-[#CC6B27] disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            <ChevronLeft
-              size={16}
-            />
-          </button>
-
-          <div className="flex items-center gap-1">
-            {pages.map(
-              (page) => (
-                <button
-                  key={page}
-                  type="button"
-                  onClick={() =>
-                    onPageChange(
-                      page
-                    )
-                  }
-                  className={`flex h-9 min-w-9 items-center justify-center rounded-lg px-3 text-[11px] font-bold transition-all ${
-                    currentPage ===
-                    page
-                      ? "bg-[#071E3D] text-white"
-                      : "border border-[#071E3D]/20 bg-white text-[#071E3D] hover:border-[#CC6B27] hover:text-[#CC6B27]"
-                  }`}
-                >
-                  {page}
-                </button>
-              )
-            )}
-          </div>
-
-          <button
-            type="button"
-            onClick={() =>
-              onPageChange(
-                currentPage + 1
-              )
-            }
-            disabled={
-              currentPage ===
-              totalPages
-            }
-            className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#071E3D]/20 bg-white text-[#071E3D] transition-all hover:border-[#CC6B27] hover:text-[#CC6B27] disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            <ChevronRight
-              size={16}
-            />
-          </button>
-        </div>
-      </div>
-    </section>
   );
 }
 
