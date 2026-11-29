@@ -51,7 +51,7 @@ exports.getAllBanding = async (req, res) => {
         },
         {
           model: Jadwal,
-          attributes: ["id_jadwal", "nama_kegiatan", "tanggal_mulai"],
+          attributes: ["id_jadwal", "nama_kegiatan", ["tgl_awal", "tanggal_mulai"]],
           required: false,
         },
       ],
