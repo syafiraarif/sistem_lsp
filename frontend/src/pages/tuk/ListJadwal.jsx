@@ -14,6 +14,7 @@ import {
   CheckCircle,
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
   ClipboardList,
   Clock,
   FileCheck,
@@ -33,6 +34,7 @@ import {
   XCircle,
 } from "lucide-react";
 import SidebarTUK from "../../components/sidebar/SidebarTuk";
+import TukNavbar from "../../components/navbar/TukNavbar";
 import { notifikasi } from "../../components/ui/notifikasi";
 
 const API_BASE =
@@ -42,7 +44,7 @@ const API_BASE =
 const API =
   `${API_BASE}/tuk/jadwal`;
 
-const ITEMS_PER_PAGE = 3;
+const PAGE_SIZE_OPTIONS = [5, 10, 25, 50, 100];
 
 const emptySummary = {
   asesor_penguji: {
@@ -308,8 +310,12 @@ const ListJadwal = () => {
   const [filterStatus, setFilterStatus] =
     useState("semua");
 
-  const [currentPage, setCurrentPage] =
-    useState(1);
+  const [pagination, setPagination] = useState({
+    page: 1,
+    limit: 5,
+  });
+
+  const [expandedScheduleId, setExpandedScheduleId] = useState(null);
 
   const [sidebarOpen, setSidebarOpen] =
     useState(false);
@@ -609,9 +615,10 @@ const ListJadwal = () => {
             baseJadwal
           );
 
-          setCurrentPage(
-            1
-          );
+          setPagination((prev) => ({
+            ...prev,
+            page: 1,
+          }));
 
           return true;
         } catch (error) {
@@ -754,31 +761,35 @@ const ListJadwal = () => {
       filterStatus,
     ]);
 
-  const totalPages =
-    Math.max(
-      1,
-      Math.ceil(
-        filteredJadwal.length /
-          ITEMS_PER_PAGE
-      )
+  const totalPages = Math.max(
+    1,
+    Math.ceil(filteredJadwal.length / pagination.limit)
+  );
+
+  const safeCurrentPage = Math.min(pagination.page, totalPages);
+
+  const paginationItems = useMemo(() => {
+    if (totalPages <= 1) {
+      return [1];
+    }
+
+    if (safeCurrentPage === totalPages) {
+      return totalPages === 2
+        ? [1, 2]
+        : [totalPages - 1, totalPages];
+    }
+
+    return [safeCurrentPage, "...", totalPages];
+  }, [safeCurrentPage, totalPages]);
+
+  const paginatedJadwal = useMemo(() => {
+    const startIndex = (safeCurrentPage - 1) * pagination.limit;
+
+    return filteredJadwal.slice(
+      startIndex,
+      startIndex + pagination.limit
     );
-
-  const paginatedJadwal =
-    useMemo(() => {
-      const start =
-        (currentPage -
-          1) *
-        ITEMS_PER_PAGE;
-
-      return filteredJadwal.slice(
-        start,
-        start +
-          ITEMS_PER_PAGE
-      );
-    }, [
-      filteredJadwal,
-      currentPage,
-    ]);
+  }, [filteredJadwal, safeCurrentPage, pagination.limit]);
 
   const pageKey =
     paginatedJadwal
@@ -789,27 +800,37 @@ const ListJadwal = () => {
       .join(",");
 
   useEffect(() => {
-    setCurrentPage(
-      1
-    );
-  }, [
-    search,
-    filterStatus,
-  ]);
+    setPagination((prev) => ({
+      ...prev,
+      page: 1,
+    }));
+    setExpandedScheduleId(null);
+  }, [search, filterStatus]);
 
   useEffect(() => {
-    if (
-      currentPage >
-      totalPages
-    ) {
-      setCurrentPage(
-        totalPages
+    setPagination((prev) => {
+      const nextPage = Math.max(
+        1,
+        Math.min(
+          prev.page,
+          Math.max(1, Math.ceil(filteredJadwal.length / prev.limit))
+        )
       );
-    }
-  }, [
-    currentPage,
-    totalPages,
-  ]);
+
+      if (nextPage === prev.page) {
+        return prev;
+      }
+
+      return {
+        ...prev,
+        page: nextPage,
+      };
+    });
+  }, [filteredJadwal.length]);
+
+  useEffect(() => {
+    setExpandedScheduleId(null);
+  }, [pagination.page, pagination.limit]);
 
   useEffect(() => {
     if (
@@ -907,26 +928,21 @@ const ListJadwal = () => {
     loadAssignmentSummary,
   ]);
 
-  const handlePageChange =
-    (page) => {
-      if (
-        page < 1 ||
-        page > totalPages ||
-        page ===
-          currentPage
-      ) {
-        return;
-      }
+  const handlePageChange = (page) => {
+    if (page < 1 || page > totalPages || page === pagination.page) {
+      return;
+    }
 
-      setCurrentPage(
-        page
-      );
+    setPagination((prev) => ({
+      ...prev,
+      page,
+    }));
 
-      window.scrollTo({
-        top: 0,
-        behavior: "smooth",
-      });
-    };
+    window.scrollTo({
+      top: 0,
+      behavior: "smooth",
+    });
+  };
 
   const handleRefresh =
     async () => {
@@ -1103,8 +1119,11 @@ const ListJadwal = () => {
           }
         />
 
-        <main className="flex flex-1 items-center justify-center p-6 md:p-8">
-          <LoadingState />
+        <main className="min-w-0 flex-1 overflow-x-hidden">
+          <TukNavbar description="Kelola jadwal sertifikasi, pantau proses asesmen, dan atur tim pendukung TUK Anda." />
+          <div className="flex min-h-[70vh] items-center justify-center px-4 py-8 md:px-6">
+            <LoadingState />
+          </div>
         </main>
       </div>
     );
@@ -1127,107 +1146,31 @@ const ListJadwal = () => {
         }
       />
 
-      <main className="flex-1 overflow-x-hidden p-4 md:p-6 lg:p-8">
-        <div className="mx-auto w-full max-w-[1500px] space-y-5">
-          <section className="overflow-hidden rounded-xl border border-[#071E3D]/10 bg-white shadow-sm">
-            <div className="border-b border-[#071E3D]/10 px-5 py-5 md:px-6">
-              <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-                <div>
-                  <div className="mb-3 h-1 w-10 rounded-full bg-[#CC6B27]" />
+      <main className="min-w-0 flex-1 overflow-x-hidden">
+        <TukNavbar description="Kelola jadwal sertifikasi, pantau proses asesmen, dan atur tim pendukung TUK Anda." />
+        <div className="mx-auto w-full max-w-[1500px] space-y-5 px-4 pb-8 pt-4 md:px-6 lg:px-8">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+            <StatCard
+              icon={<CalendarDays size={22} />}
+              label="Total Jadwal"
+              value={`${jadwal.length} Jadwal`}
+              tone="orange"
+            />
 
-                  <h1 className="text-[24px] font-black text-[#071E3D] md:text-[28px]">
-                    Daftar{" "}
-                    <span className="text-[#CC6B27]">
-                      Jadwal
-                    </span>
-                  </h1>
+            <StatCard
+              icon={<CheckCircle size={22} />}
+              label="Jadwal Aktif"
+              value={`${totalAktif} Jadwal`}
+              tone="green"
+            />
 
-                  <p className="mt-1 max-w-3xl text-[13px] font-medium leading-5 text-[#182D4A]/70">
-                    {isMandiri
-                      ? "Kelola jadwal asesmen, asesor penguji, verifikator TUK, validator MKVA, dan komite teknis."
-                      : "Pantau jadwal uji kompetensi yang telah dibuat dan dikelola oleh admin."}
-                  </p>
-                </div>
-
-                <div className="flex flex-col gap-2 sm:flex-row">
-                  {isMandiri && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        navigate(
-                          "/tuk/jadwal/buat"
-                        )
-                      }
-                      className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#CC6B27] px-4 py-2.5 text-[12px] font-bold text-white shadow-sm transition-all hover:bg-[#A8561F]"
-                    >
-                      <Plus
-                        size={15}
-                      />
-                      Buat Jadwal
-                    </button>
-                  )}
-
-                  <button
-                    type="button"
-                    onClick={
-                      handleRefresh
-                    }
-                    disabled={
-                      refreshing
-                    }
-                    className="inline-flex items-center justify-center gap-2 rounded-lg border border-[#071E3D]/20 bg-white px-4 py-2.5 text-[12px] font-bold text-[#071E3D] shadow-sm transition-all hover:border-[#071E3D] hover:bg-[#071E3D] hover:text-white disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400"
-                  >
-                    {refreshing ? (
-                      <Loader2
-                        size={15}
-                        className="animate-spin"
-                      />
-                    ) : (
-                      <CalendarCheck
-                        size={15}
-                      />
-                    )}
-                    Refresh
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 gap-4 p-5 md:grid-cols-3 md:p-6">
-              <StatCard
-                icon={
-                  <CalendarDays
-                    size={22}
-                  />
-                }
-                label="Total Jadwal"
-                value={`${jadwal.length} Jadwal`}
-                tone="orange"
-              />
-
-              <StatCard
-                icon={
-                  <CheckCircle
-                    size={22}
-                  />
-                }
-                label="Jadwal Aktif"
-                value={`${totalAktif} Jadwal`}
-                tone="green"
-              />
-
-              <StatCard
-                icon={
-                  <ClipboardList
-                    size={22}
-                  />
-                }
-                label="Draft"
-                value={`${totalDraft} Jadwal`}
-                tone="orange"
-              />
-            </div>
-          </section>
+            <StatCard
+              icon={<ClipboardList size={22} />}
+              label="Draft"
+              value={`${totalDraft} Jadwal`}
+              tone="orange"
+            />
+          </div>
 
           <section className="overflow-hidden rounded-xl border border-[#071E3D]/10 bg-white shadow-sm">
             <div className="border-b-4 border-[#CC6B27] bg-[#071E3D] px-5 py-3.5 md:px-6">
@@ -1254,82 +1197,54 @@ const ListJadwal = () => {
                   </p>
                 </div>
 
-                <div className="flex w-full flex-col gap-3 sm:flex-row lg:w-auto">
-                  <div className="group relative w-full sm:w-[330px]">
+                <div className="flex w-full flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center lg:w-auto lg:justify-end">
+                  <div className="group relative w-full sm:w-[260px] lg:w-[280px]">
                     <Search
                       size={17}
                       className="absolute left-3 top-1/2 -translate-y-1/2 text-[#182D4A]/50 transition-colors group-focus-within:text-[#CC6B27]"
                     />
-
                     <input
                       type="text"
-                      value={
-                        search
-                      }
-                      onChange={(
-                        e
-                      ) =>
-                        setSearch(
-                          e.target.value
-                        )
-                      }
+                      value={search}
+                      onChange={(e) => setSearch(e.target.value)}
                       placeholder="Cari jadwal, skema, kode..."
                       className="w-full rounded-lg border border-[#071E3D]/20 bg-[#FAFAFA] py-2.5 pl-10 pr-4 text-[13px] font-medium text-[#071E3D] outline-none transition-all placeholder:text-[#182D4A]/40 focus:border-[#CC6B27] focus:bg-white focus:ring-2 focus:ring-[#CC6B27]/10"
                     />
                   </div>
 
-                  <div className="relative">
+                  <div className="relative w-full sm:w-[165px]">
                     <Filter
                       size={15}
                       className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#182D4A]/45"
                     />
-
                     <select
-                      value={
-                        filterStatus
-                      }
-                      onChange={(
-                        e
-                      ) =>
-                        setFilterStatus(
-                          e.target.value
-                        )
-                      }
-                      className="w-full appearance-none rounded-lg border border-[#071E3D]/20 bg-[#FAFAFA] py-2.5 pl-9 pr-9 text-[13px] font-bold text-[#071E3D] outline-none transition-all focus:border-[#CC6B27] focus:bg-white sm:w-[180px]"
+                      value={filterStatus}
+                      onChange={(e) => setFilterStatus(e.target.value)}
+                      className="w-full appearance-none rounded-lg border border-[#071E3D]/20 bg-[#FAFAFA] py-2.5 pl-9 pr-9 text-[13px] font-bold text-[#071E3D] outline-none transition-all focus:border-[#CC6B27] focus:bg-white"
                     >
-                      <option value="semua">
-                        Semua Status
-                      </option>
-
-                      <option value="draft">
-                        Draft
-                      </option>
-
-                      <option value="disetujui">
-                        Disetujui
-                      </option>
-
-                      <option value="open">
-                        Open
-                      </option>
-
-                      <option value="ongoing">
-                        Ongoing
-                      </option>
-
-                      <option value="selesai">
-                        Selesai
-                      </option>
-
-                      <option value="ditolak">
-                        Ditolak
-                      </option>
-
-                      <option value="arsip">
-                        Arsip
-                      </option>
+                      <option value="semua">Semua Status</option>
+                      <option value="draft">Draft</option>
+                      <option value="disetujui">Disetujui</option>
+                      <option value="open">Open</option>
+                      <option value="ongoing">Ongoing</option>
+                      <option value="selesai">Selesai</option>
+                      <option value="ditolak">Ditolak</option>
+                      <option value="arsip">Arsip</option>
                     </select>
                   </div>
+
+                  {isMandiri && (
+                    <button
+                      type="button"
+                      onClick={() => navigate("/tuk/jadwal/buat")}
+                      className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#CC6B27] px-4 py-2.5 text-[12px] font-bold text-white shadow-sm transition-all hover:bg-[#A8561F] sm:w-auto"
+                    >
+                      <Plus size={15} />
+                      Buat Jadwal
+                    </button>
+                  )}
+
+                  
                 </div>
               </div>
             </div>
@@ -1356,6 +1271,12 @@ const ListJadwal = () => {
                         }
                         item={
                           item
+                        }
+                        expanded={expandedScheduleId === item.id_jadwal}
+                        onToggle={() =>
+                          setExpandedScheduleId((previous) =>
+                            previous === item.id_jadwal ? null : item.id_jadwal
+                          )
                         }
                         isMandiri={
                           isMandiri
@@ -1403,66 +1324,125 @@ const ListJadwal = () => {
               )}
             </div>
 
-            {filteredJadwal.length >
-              0 && (
-              <Pagination
-                currentPage={
-                  currentPage
-                }
-                totalPages={
-                  totalPages
-                }
-                totalItems={
-                  filteredJadwal.length
-                }
-                itemsPerPage={
-                  ITEMS_PER_PAGE
-                }
-                onPageChange={
-                  handlePageChange
-                }
-              />
+            {filteredJadwal.length > 0 && (
+              <div className="mt-5 flex flex-col gap-3 rounded-xl border border-[#071E3D]/10 bg-[#FAFAFA] px-4 py-3 text-[13px] font-medium text-[#182D4A] sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex flex-wrap items-center gap-3">
+                  <div className="flex items-center gap-2">
+                    <span className="text-[12.5px] font-semibold text-[#182D4A]/70">
+                      Tampilkan
+                    </span>
+                    <div className="relative inline-flex items-center">
+                      <select
+                        value={pagination.limit}
+                        onChange={(e) =>
+                          setPagination({
+                            page: 1,
+                            limit: Number(e.target.value),
+                          })
+                        }
+                        aria-label="Jumlah data per halaman"
+                        className="cursor-pointer appearance-none rounded-lg border border-[#071E3D]/20 bg-white py-1.5 pl-3 pr-8 text-[13px] font-bold text-[#071E3D] shadow-2xs outline-none transition-all duration-200 hover:border-[#CC6B27] hover:bg-orange-50/40 focus:border-[#071E3D] focus:ring-2 focus:ring-[#071E3D]/10"
+                      >
+                        {PAGE_SIZE_OPTIONS.map((opt) => (
+                          <option key={opt} value={opt}>
+                            {opt}
+                          </option>
+                        ))}
+                      </select>
+                      <ChevronDown
+                        size={15}
+                        className="pointer-events-none absolute right-2.5 text-[#071E3D]/70"
+                      />
+                    </div>
+                  </div>
+
+                  <span className="hidden h-4 w-[1px] bg-[#071E3D]/15 sm:inline-block" />
+
+                  <span className="text-[13px] text-[#182D4A]/80">
+                    Menampilkan{" "}
+                    <strong className="font-bold text-[#071E3D]">
+                      {(safeCurrentPage - 1) * pagination.limit + 1}
+                    </strong>{" "}
+                    -{" "}
+                    <strong className="font-bold text-[#071E3D]">
+                      {Math.min(
+                        safeCurrentPage * pagination.limit,
+                        filteredJadwal.length
+                      )}
+                    </strong>{" "}
+                    dari{" "}
+                    <strong className="font-bold text-[#071E3D]">
+                      {filteredJadwal.length}
+                    </strong>{" "}
+                    jadwal
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    className="flex h-8 w-8 items-center justify-center rounded-full border border-[#071E3D]/20 bg-white text-[#071E3D] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#CC6B27] hover:bg-[#CC6B27]/10 hover:text-[#CC6B27] active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:translate-y-0 disabled:hover:border-[#071E3D]/20 disabled:hover:bg-white disabled:hover:text-[#071E3D]"
+                    disabled={safeCurrentPage === 1}
+                    onClick={() =>
+                      setPagination((prev) => ({
+                        ...prev,
+                        page: prev.page - 1,
+                      }))
+                    }
+                    title="Halaman Sebelumnya"
+                    aria-label="Halaman Sebelumnya"
+                  >
+                    <ChevronLeft size={16} />
+                  </button>
+
+                  {paginationItems.map((item, idx) =>
+                    item === "..." ? (
+                      <span
+                        key={`ellipsis-${idx}`}
+                        className="flex h-8 min-w-[26px] select-none items-center justify-center px-1 text-[13px] font-bold tracking-widest text-[#182D4A]/50"
+                      >
+                        ...
+                      </span>
+                    ) : (
+                      <button
+                        key={item}
+                        type="button"
+                        onClick={() =>
+                          setPagination((prev) => ({
+                            ...prev,
+                            page: item,
+                          }))
+                        }
+                        className={`flex h-8 w-8 items-center justify-center rounded-full text-[13px] font-bold transition-all duration-200 ${
+                          safeCurrentPage === item
+                            ? "bg-[#071E3D] text-white shadow-sm hover:bg-[#102E59]"
+                            : "border border-[#071E3D]/15 bg-white text-[#071E3D] hover:-translate-y-0.5 hover:border-[#CC6B27] hover:bg-[#CC6B27]/10 hover:text-[#CC6B27]"
+                        }`}
+                      >
+                        {item}
+                      </button>
+                    )
+                  )}
+
+                  <button
+                    type="button"
+                    className="flex h-8 w-8 items-center justify-center rounded-full border border-[#071E3D]/20 bg-white text-[#071E3D] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#CC6B27] hover:bg-[#CC6B27]/10 hover:text-[#CC6B27] active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:translate-y-0 disabled:hover:border-[#071E3D]/20 disabled:hover:bg-white disabled:hover:text-[#071E3D]"
+                    disabled={safeCurrentPage >= totalPages}
+                    onClick={() =>
+                      setPagination((prev) => ({
+                        ...prev,
+                        page: prev.page + 1,
+                      }))
+                    }
+                    title="Halaman Berikutnya"
+                    aria-label="Halaman Berikutnya"
+                  >
+                    <ChevronRight size={16} />
+                  </button>
+                </div>
+              </div>
             )}
           </section>
-
-          <div className="flex flex-col gap-1 text-right text-[11px] font-bold text-[#182D4A]/45 sm:flex-row sm:items-center sm:justify-between">
-            <span>
-              Menampilkan{" "}
-              <span className="text-[#071E3D]">
-                {Math.min(
-                  (currentPage -
-                    1) *
-                    ITEMS_PER_PAGE +
-                    1,
-                  filteredJadwal.length
-                )}
-                -
-                {Math.min(
-                  currentPage *
-                    ITEMS_PER_PAGE,
-                  filteredJadwal.length
-                )}
-              </span>{" "}
-              dari{" "}
-              <span className="text-[#071E3D]">
-                {
-                  filteredJadwal.length
-                }
-              </span>{" "}
-              jadwal
-            </span>
-
-            <span>
-              Halaman{" "}
-              <span className="text-[#071E3D]">
-                {currentPage}
-              </span>{" "}
-              dari{" "}
-              <span className="text-[#071E3D]">
-                {totalPages}
-              </span>
-            </span>
-          </div>
         </div>
       </main>
 
@@ -1497,6 +1477,8 @@ const ListJadwal = () => {
 
 const ScheduleCard = ({
   item,
+  expanded,
+  onToggle,
   isMandiri,
   summaryLoading,
   getTotalAsesor,
@@ -1560,87 +1542,90 @@ const ScheduleCard = ({
         0
     );
 
+  const isExpanded = expanded;
+  const detailId = `jadwal-detail-${item?.id_jadwal || "item"}`;
+
   return (
     <article className="overflow-hidden rounded-xl border border-[#071E3D]/10 bg-white shadow-sm transition-all hover:shadow-md">
-      <div className="border-b border-[#071E3D]/10 px-5 py-5 md:px-6">
-        <div className="flex items-center gap-4">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-[#CC6B27]/10 text-[#CC6B27]">
-            <ClipboardList
-              size={21}
-            />
-          </div>
-
-          <div className="h-10 w-px shrink-0 bg-[#071E3D]/10" />
-
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2">
-              {item?.kode_jadwal && (
-                <>
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-[#CC6B27]">
-                    {
-                      item.kode_jadwal
-                    }
-                  </span>
-
-                  <span className="text-[#071E3D]/20">
-                    •
-                  </span>
-                </>
-              )}
-
-              <span
-                className={`inline-flex items-center rounded-lg border px-3 py-1.5 text-[9px] font-bold uppercase tracking-wider ${getStatusClass(
-                  item?.status
-                )}`}
-              >
-                {getStatusLabel(
-                  item?.status
-                )}
-              </span>
-
-              {!isMandiri && (
-                <>
-                  <span className="text-[#071E3D]/20">
-                    •
-                  </span>
-
-                  <span className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-[9px] font-bold uppercase tracking-wider text-slate-500">
-                    <ShieldCheck
-                      size={12}
-                    />
-                    Lihat Saja
-                  </span>
-                </>
-              )}
-            </div>
-
-            <h3 className="mt-1.5 text-[18px] font-black leading-snug text-[#071E3D] md:text-[20px]">
-              {skema?.judul_skema ||
-                item?.nama_kegiatan ||
-                "Jadwal Uji Kompetensi"}
-            </h3>
-
-            <p className="mt-1.5 text-[12px] font-medium leading-relaxed text-[#182D4A]/70">
-              {item?.nama_kegiatan ||
-                "Jadwal uji kompetensi"}
-            </p>
-          </div>
-
-          <div className="hidden shrink-0 sm:block">
-            <span className="inline-flex items-center gap-2 rounded-lg bg-[#FAFAFA] px-3 py-2 text-[10px] font-bold text-[#182D4A]/60">
-              <Tag
-                size={13}
-                className="text-[#CC6B27]"
-              />
-              ID{" "}
-              {item?.id_jadwal ||
-                "-"}
-            </span>
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={isExpanded}
+        aria-controls={detailId}
+        className={`flex w-full items-center gap-4 px-5 py-5 text-left transition-colors md:px-6 ${
+          isExpanded ? "bg-[#FAFAFA]" : "bg-white hover:bg-[#FAFAFA]"
+        }`}
+      >
+        <div className="flex w-11 shrink-0 items-center justify-center">
+          <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-[#CC6B27]/10 text-[#CC6B27]">
+            <ClipboardList size={21} />
           </div>
         </div>
-      </div>
 
-      <div className="grid grid-cols-1 gap-3 p-5 md:grid-cols-2 xl:grid-cols-4 md:p-6">
+        <div className="w-px shrink-0 self-stretch bg-[#071E3D]/10" />
+
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            {item?.kode_jadwal && (
+              <>
+                <span className="text-[10px] font-bold uppercase tracking-wider text-[#CC6B27]">
+                  {item.kode_jadwal}
+                </span>
+                <span className="text-[#071E3D]/20">•</span>
+              </>
+            )}
+
+            <span
+              className={`inline-flex items-center rounded-full border px-3 py-1 text-[9px] font-bold uppercase tracking-wider ${getStatusClass(
+                item?.status
+              )}`}
+            >
+              {getStatusLabel(item?.status)}
+            </span>
+
+            {!isMandiri && (
+              <>
+                <span className="text-[#071E3D]/20">•</span>
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-[9px] font-bold uppercase tracking-wider text-slate-500">
+                  <ShieldCheck size={12} />
+                  Lihat Saja
+                </span>
+              </>
+            )}
+          </div>
+
+          <h3 className="mt-1.5 break-words text-[16px] font-black leading-snug text-[#071E3D] md:text-[18px]">
+            {skema?.judul_skema ||
+              item?.nama_kegiatan ||
+              "Jadwal Uji Kompetensi"}
+          </h3>
+
+          <p className="mt-1 text-[12px] font-medium leading-relaxed text-[#182D4A]/70">
+            {item?.nama_kegiatan || "Jadwal uji kompetensi"}
+          </p>
+        </div>
+
+        <div className="hidden shrink-0 items-center gap-3 sm:flex">
+          <span className="inline-flex items-center gap-2 rounded-lg bg-[#FAFAFA] px-3 py-2 text-[10px] font-bold text-[#182D4A]/60">
+            <Tag size={13} className="text-[#CC6B27]" />
+            ID {item?.id_jadwal || "-"}
+          </span>
+        </div>
+
+        <div
+          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#071E3D]/10 text-[#071E3D] transition-all ${
+            isExpanded
+              ? "rotate-180 bg-[#071E3D] text-white"
+              : "bg-white"
+          }`}
+        >
+          <ChevronDown size={18} />
+        </div>
+      </button>
+
+      {isExpanded && (
+        <div id={detailId} className="border-t border-[#071E3D]/10">
+          <div className="grid grid-cols-1 gap-3 p-5 md:grid-cols-2 xl:grid-cols-4 md:p-6">
         <DetailItem
           icon={
             <CalendarCheck
@@ -1694,130 +1679,78 @@ const ScheduleCard = ({
         />
       </div>
 
-      <div className="border-t border-[#071E3D]/10 bg-[#FAFAFA] px-5 py-4 md:px-6">
-        <div className="mb-3 flex items-center justify-between gap-3">
-          <div>
-            <p className="text-[10px] font-bold uppercase tracking-wider text-[#182D4A]/60">
-              Tim Asesmen
-            </p>
-
-            <p className="mt-1 text-[11px] font-medium text-[#182D4A]/50">
-              {summaryLoading &&
-              isMandiri &&
-              !isDraft &&
-              !isDitolak ? (
-                <span className="inline-flex items-center gap-1.5">
-                  <Loader2
-                    size={12}
-                    className="animate-spin text-[#CC6B27]"
-                  />
-                  Memuat penugasan...
-                </span>
-              ) : (
-                `${totalTeam} penugasan tercatat`
-              )}
-            </p>
+      <div className="border-t border-[#071E3D]/10 bg-[#F8FAFC] px-5 py-5 md:px-6">
+        <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#071E3D] text-white shadow-sm">
+              <Users size={18} />
+            </div>
+            <div className="min-w-0">
+              <p className="text-[11px] font-black uppercase tracking-wider text-[#071E3D]">
+                Tim Asesmen
+              </p>
+              <p className="mt-1 text-[11px] font-medium text-[#182D4A]/55">
+                {summaryLoading && isMandiri && !isDraft && !isDitolak ? (
+                  <span className="inline-flex items-center gap-1.5">
+                    <Loader2 size={12} className="animate-spin text-[#CC6B27]" />
+                    Memuat data penugasan...
+                  </span>
+                ) : (
+                  `${totalTeam} penugasan tercatat pada jadwal ini`
+                )}
+              </p>
+            </div>
           </div>
 
-          <span className="inline-flex items-center gap-2 rounded-lg bg-white px-3 py-2 text-[10px] font-bold text-[#071E3D]">
-            <Users
-              size={14}
-              className="text-[#CC6B27]"
-            />
-            {totalAsesor} Asesor
-          </span>
+          <div className="flex w-fit items-center gap-3 rounded-xl border border-[#071E3D]/10 bg-white px-4 py-2.5 shadow-sm">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#CC6B27]/10 text-[#CC6B27]">
+              <Users size={15} />
+            </div>
+            <div>
+              <p className="text-[9px] font-bold uppercase tracking-wider text-[#182D4A]/45">
+                Total Penugasan
+              </p>
+              <p className="mt-0.5 text-[16px] font-black leading-none text-[#071E3D]">
+                {totalAsesor}
+              </p>
+            </div>
+          </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <TeamItem
-            label="Penguji"
-            count={
-              summary
-                ?.asesor_penguji
-                ?.count ||
-              0
-            }
-            names={
-              summary
-                ?.asesor_penguji
-                ?.names
-            }
-            icon={
-              <UserCheck
-                size={13}
-              />
-            }
+            label="Asesor Penguji"
+            count={summary?.asesor_penguji?.count || 0}
+            names={summary?.asesor_penguji?.names}
+            icon={<UserCheck size={16} />}
           />
 
           <TeamItem
-            label="Verif TUK"
-            count={
-              summary
-                ?.verifikator_tuk
-                ?.count ||
-              0
-            }
-            names={
-              summary
-                ?.verifikator_tuk
-                ?.names
-            }
-            icon={
-              <CheckCircle
-                size={13}
-              />
-            }
+            label="Verifikator TUK"
+            count={summary?.verifikator_tuk?.count || 0}
+            names={summary?.verifikator_tuk?.names}
+            icon={<CheckCircle size={16} />}
           />
 
           <TeamItem
-            label="MKVA"
-            count={
-              summary
-                ?.validator_mkva
-                ?.count ||
-              0
-            }
-            names={
-              summary
-                ?.validator_mkva
-                ?.names
-            }
-            icon={
-              <FileCheck
-                size={13}
-              />
-            }
+            label="Validator MKVA"
+            count={summary?.validator_mkva?.count || 0}
+            names={summary?.validator_mkva?.names}
+            icon={<FileCheck size={16} />}
           />
 
           <TeamItem
-            label="Komite"
-            count={
-              summary
-                ?.komite_teknis
-                ?.count ||
-              0
-            }
-            names={
-              summary
-                ?.komite_teknis
-                ?.names
-            }
-            icon={
-              <UserCog
-                size={13}
-              />
-            }
+            label="Komite Teknis"
+            count={summary?.komite_teknis?.count || 0}
+            names={summary?.komite_teknis?.names}
+            icon={<UserCog size={16} />}
           />
         </div>
 
         {!isMandiri && (
-          <div className="mt-3 flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-[10px] font-semibold text-slate-400">
-            <Inbox
-              size={14}
-            />
-            Data penugasan asesor
-            tersedia untuk TUK
-            mandiri.
+          <div className="mt-3 flex items-start gap-2.5 rounded-xl border border-slate-200 bg-white px-4 py-3 text-[11px] font-medium leading-relaxed text-slate-500">
+            <Inbox size={16} className="mt-0.5 shrink-0 text-slate-400" />
+            <span>Informasi penugasan tim asesmen tersedia untuk TUK mandiri. Jadwal ini dikelola oleh Administrator.</span>
           </div>
         )}
       </div>
@@ -1967,7 +1900,9 @@ const ScheduleCard = ({
             />
           </div>
         )}
-      </div>
+          </div>
+        </div>
+      )}
     </article>
   );
 };
@@ -2000,32 +1935,64 @@ const TeamItem = ({
   names = [],
   icon,
 }) => {
+  const total = Number(count) || 0;
+  const visibleNames = Array.isArray(names)
+    ? names.filter((name) => name && name !== "-")
+    : [];
+  const remaining = Math.max(total - visibleNames.length, 0);
+
   return (
-    <div className="min-h-[58px] rounded-lg border border-[#071E3D]/10 bg-white px-3 py-2.5">
-      <div className="flex items-center justify-between gap-2">
-        <span className="flex min-w-0 items-center gap-2 text-[10px] font-bold text-[#182D4A]/55">
-          <span className="shrink-0 text-[#CC6B27]">
+    <div className="group flex min-h-[132px] min-w-0 flex-col rounded-xl border border-[#071E3D]/10 bg-white p-4 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-[#071E3D]/25 hover:shadow-md">
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#CC6B27]/10 text-[#CC6B27] transition-colors duration-200 group-hover:bg-[#071E3D] group-hover:text-white">
             {icon}
-          </span>
+          </div>
+          <div className="min-w-0">
+            <p className="truncate text-[11px] font-extrabold text-[#071E3D]">
+              {label}
+            </p>
+            <p className="mt-1 text-[10px] font-medium text-[#182D4A]/50">
+              {total === 1 ? "1 penugasan" : `${total} penugasan`}
+            </p>
+          </div>
+        </div>
 
-          <span className="truncate">
-            {label}
-          </span>
-        </span>
-
-        <span className="shrink-0 text-[11px] font-black text-[#071E3D]">
-          {count}
+        <span className={`inline-flex h-8 min-w-8 shrink-0 items-center justify-center rounded-lg px-2 text-[12px] font-black ${
+          total > 0
+            ? "bg-[#071E3D] text-white"
+            : "bg-slate-100 text-slate-500"
+        }`}>
+          {total}
         </span>
       </div>
 
-      {names.length >
-        0 && (
-        <p className="mt-1 truncate pl-5 text-[9px] font-medium text-[#182D4A]/45">
-          {names.join(
-            ", "
-          )}
-        </p>
-      )}
+      <div className="mt-3 border-t border-[#071E3D]/8 pt-3">
+        {visibleNames.length > 0 ? (
+          <div className="flex flex-wrap gap-1.5">
+            {visibleNames.map((name, index) => (
+              <span
+                key={`${label}-${name}-${index}`}
+                className="max-w-full truncate rounded-md border border-[#071E3D]/8 bg-[#F8FAFC] px-2 py-1 text-[9px] font-semibold text-[#182D4A]/75"
+                title={name}
+              >
+                {name}
+              </span>
+            ))}
+            {remaining > 0 && (
+              <span className="rounded-md bg-[#CC6B27]/10 px-2 py-1 text-[9px] font-bold text-[#B85D20]">
+                +{remaining} lainnya
+              </span>
+            )}
+          </div>
+        ) : (
+          <p className="text-[10px] font-medium italic text-[#182D4A]/40">
+            {total > 0
+              ? "Nama penugasan belum tersedia"
+              : "Belum ada penugasan"}
+          </p>
+        )}
+      </div>
     </div>
   );
 };
@@ -2037,24 +2004,23 @@ const ActionButton = ({
   variant = "primary",
 }) => {
   const classes =
-    variant ===
-    "danger"
-      ? "border border-red-200 bg-white text-red-600 hover:border-red-500 hover:bg-red-500 hover:text-white"
-      : "border border-[#CC6B27] bg-[#CC6B27] text-white hover:border-[#A8561F] hover:bg-[#A8561F]";
+    variant === "danger"
+      ? "border border-red-200 bg-white text-red-600 hover:border-red-500 hover:bg-red-500 hover:text-white focus-visible:ring-red-500/25"
+      : "border border-[#CC6B27] bg-[#CC6B27] text-white shadow-sm hover:border-[#071E3D] hover:bg-[#071E3D] focus-visible:ring-[#071E3D]/25";
 
   return (
     <button
       type="button"
-      onClick={
-        onClick
-      }
-      className={`flex min-h-[44px] items-center justify-center gap-2 rounded-lg px-4 py-3 text-[11px] font-bold transition-all ${classes}`}
+      onClick={onClick}
+      className={`group flex min-h-[46px] items-center justify-start gap-3 rounded-lg px-4 py-3 text-[11px] font-bold transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 active:scale-[0.99] ${classes}`}
     >
-      {icon}
-      {title}
+      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-white/15">
+        {icon}
+      </span>
+      <span className="min-w-0 flex-1 text-left">{title}</span>
       <ChevronRight
-        size={13}
-        className="ml-auto opacity-70"
+        size={15}
+        className="shrink-0 opacity-75 transition-transform duration-200 group-hover:translate-x-1"
       />
     </button>
   );
@@ -2094,192 +2060,6 @@ const StatCard = ({
         <p className="mt-1 truncate text-[19px] font-black text-[#071E3D]">
           {value}
         </p>
-      </div>
-    </div>
-  );
-};
-
-const Pagination = ({
-  currentPage,
-  totalPages,
-  totalItems,
-  itemsPerPage,
-  onPageChange,
-}) => {
-  const startItem =
-    totalItems === 0
-      ? 0
-      : (currentPage -
-          1) *
-          itemsPerPage +
-        1;
-
-  const endItem =
-    Math.min(
-      currentPage *
-        itemsPerPage,
-      totalItems
-    );
-
-  const getPageNumbers =
-    () => {
-      if (
-        totalPages <=
-        5
-      ) {
-        return Array.from(
-          {
-            length:
-              totalPages,
-          },
-          (_, index) =>
-            index + 1
-        );
-      }
-
-      if (
-        currentPage <=
-        3
-      ) {
-        return [
-          1,
-          2,
-          3,
-          4,
-          "...",
-          totalPages,
-        ];
-      }
-
-      if (
-        currentPage >=
-        totalPages - 2
-      ) {
-        return [
-          1,
-          "...",
-          totalPages -
-            3,
-          totalPages -
-            2,
-          totalPages -
-            1,
-          totalPages,
-        ];
-      }
-
-      return [
-        1,
-        "...",
-        currentPage -
-          1,
-        currentPage,
-        currentPage +
-          1,
-        "...",
-        totalPages,
-      ];
-    };
-
-  return (
-    <div className="border-t border-[#071E3D]/10 bg-[#FAFAFA] px-5 py-4 md:px-6">
-      <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-        <p className="text-[10px] font-bold text-[#182D4A]/50">
-          Menampilkan{" "}
-          <span className="text-[#071E3D]">
-            {startItem}
-          </span>
-          -
-          <span className="text-[#071E3D]">
-            {endItem}
-          </span>{" "}
-          dari{" "}
-          <span className="text-[#071E3D]">
-            {totalItems}
-          </span>{" "}
-          jadwal
-        </p>
-
-        {totalPages >
-          1 && (
-          <div className="flex items-center justify-between gap-2">
-            <button
-              type="button"
-              onClick={() =>
-                onPageChange(
-                  currentPage -
-                    1
-                )
-              }
-              disabled={
-                currentPage ===
-                1
-              }
-              className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#071E3D]/15 bg-white text-[#071E3D] transition-all hover:border-[#CC6B27] hover:text-[#CC6B27] disabled:cursor-not-allowed disabled:opacity-30"
-            >
-              <ChevronLeft
-                size={15}
-              />
-            </button>
-
-            <div className="flex items-center gap-1">
-              {getPageNumbers().map(
-                (
-                  page,
-                  index
-                ) =>
-                  page ===
-                  "..." ? (
-                    <span
-                      key={`ellipsis-${index}`}
-                      className="flex h-9 w-7 items-center justify-center text-[11px] font-bold text-[#182D4A]/40"
-                    >
-                      ...
-                    </span>
-                  ) : (
-                    <button
-                      key={
-                        page
-                      }
-                      type="button"
-                      onClick={() =>
-                        onPageChange(
-                          page
-                        )
-                      }
-                      className={`flex h-9 min-w-9 items-center justify-center rounded-lg px-2 text-[10px] font-bold transition-all ${
-                        currentPage ===
-                        page
-                          ? "bg-[#CC6B27] text-white"
-                          : "border border-[#071E3D]/15 bg-white text-[#071E3D] hover:border-[#CC6B27] hover:text-[#CC6B27]"
-                      }`}
-                    >
-                      {page}
-                    </button>
-                  )
-              )}
-            </div>
-
-            <button
-              type="button"
-              onClick={() =>
-                onPageChange(
-                  currentPage +
-                    1
-                )
-              }
-              disabled={
-                currentPage ===
-                totalPages
-              }
-              className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#071E3D]/15 bg-white text-[#071E3D] transition-all hover:border-[#CC6B27] hover:text-[#CC6B27] disabled:cursor-not-allowed disabled:opacity-30"
-            >
-              <ChevronRight
-                size={15}
-              />
-            </button>
-          </div>
-        )}
       </div>
     </div>
   );

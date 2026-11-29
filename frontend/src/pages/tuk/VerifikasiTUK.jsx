@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import axios from "axios";
 import { useNavigate, useParams } from "react-router-dom";
 import SidebarTUK from "../../components/sidebar/SidebarTuk";
+import TukNavbar from "../../components/navbar/TukNavbar";
 import {
   ArrowLeft,
   Award,
@@ -16,8 +17,7 @@ import {
   RefreshCcw,
   Search,
   ShieldCheck,
-  Trash2,
-  User,
+  X,
   UserCheck,
   UserPlus,
   Users,
@@ -348,13 +348,13 @@ const VerifikasiTUK = () => {
     }
   }, [id, activeIds, selected, fetchData]);
 
-  const handleDeleteAsesor = useCallback(
+  const handleCancelAssignment = useCallback(
     async (id_user, nama = "verifikator ini") => {
       const confirmed = await notifikasi.konfirmasi(
-        "Hapus Verifikator?",
-        `Yakin ingin menghapus ${nama} dari verifikasi TUK?`,
-        "Ya, Hapus",
-        "Batal",
+        "Batalkan Penugasan?",
+        `Yakin ingin membatalkan penugasan ${nama} dari jadwal ini?`,
+        "Ya, Batalkan",
+        "Kembali",
         "warning",
         "danger"
       );
@@ -375,22 +375,22 @@ const VerifikasiTUK = () => {
         );
 
         await notifikasi.sukses(
-          "Berhasil",
-          `${nama} berhasil dihapus dari verifikator TUK.`
+          "Penugasan Dibatalkan",
+          `${nama} berhasil dibatalkan penugasannya dari jadwal ini.`
         );
 
         await fetchData(false);
       } catch (err) {
         console.error(
-          "Error delete verifikasi TUK:",
+          "Gagal membatalkan penugasan verifikator TUK:",
           err?.response?.data || err
         );
 
         await notifikasi.gagal(
-          "Gagal Menghapus",
+          "Gagal Membatalkan Penugasan",
           err?.response?.data?.message ||
             err?.response?.data?.error ||
-            "Gagal menghapus verifikator TUK."
+            "Penugasan verifikator TUK gagal dibatalkan."
         );
       }
     },
@@ -434,52 +434,66 @@ const VerifikasiTUK = () => {
 
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#FAFAFA]">
-        <div className="rounded-xl border border-[#071E3D]/10 bg-white p-8 text-center shadow-sm">
-          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-lg bg-[#CC6B27]/10 text-[#CC6B27]">
-            <Loader2
-              size={25}
-              className="animate-spin"
-            />
+      <div className="flex min-h-screen bg-[#FAFAFA]">
+        <SidebarTUK
+          isOpen={sidebarOpen}
+          setIsOpen={setSidebarOpen}
+          onLogout={handleLogout}
+          handleLogout={handleLogout}
+        />
+        <main className="min-w-0 flex-1 overflow-x-hidden">
+          <TukNavbar description="Kelola penugasan verifikator TUK pada jadwal uji kompetensi Anda." />
+          <div className="flex min-h-[70vh] items-center justify-center px-4 py-8 md:px-6">
+            <div className="w-full max-w-md rounded-xl border border-[#071E3D]/10 bg-white p-8 text-center shadow-sm">
+              <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-lg bg-[#CC6B27]/10 text-[#CC6B27]">
+                <Loader2 size={25} className="animate-spin" />
+              </div>
+              <p className="text-[15px] font-black text-[#071E3D]">
+                Memuat Verifikasi TUK
+              </p>
+              <p className="mt-1 text-[11px] font-medium text-[#182D4A]/55">
+                Mohon tunggu sebentar...
+              </p>
+            </div>
           </div>
-
-          <p className="text-[15px] font-black text-[#071E3D]">
-            Memuat Verifikasi TUK
-          </p>
-
-          <p className="mt-1 text-[11px] font-medium text-[#182D4A]/55">
-            Mohon tunggu sebentar...
-          </p>
-        </div>
+        </main>
       </div>
     );
   }
 
   if (!jadwal) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#FAFAFA] p-6">
-        <div className="w-full max-w-md rounded-xl border border-[#071E3D]/10 bg-white p-8 text-center shadow-sm">
-          <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-lg bg-[#CC6B27]/10 text-[#CC6B27]">
-            <Inbox size={28} />
+      <div className="flex min-h-screen bg-[#FAFAFA]">
+        <SidebarTUK
+          isOpen={sidebarOpen}
+          setIsOpen={setSidebarOpen}
+          onLogout={handleLogout}
+          handleLogout={handleLogout}
+        />
+        <main className="min-w-0 flex-1 overflow-x-hidden">
+          <TukNavbar description="Kelola penugasan verifikator TUK pada jadwal uji kompetensi Anda." />
+          <div className="flex min-h-[70vh] items-center justify-center px-4 py-8 md:px-6">
+            <div className="w-full max-w-md rounded-xl border border-[#071E3D]/10 bg-white p-8 text-center shadow-sm">
+              <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-lg bg-[#CC6B27]/10 text-[#CC6B27]">
+                <Inbox size={28} />
+              </div>
+              <h2 className="text-[20px] font-black text-[#071E3D]">
+                Jadwal Tidak Ditemukan
+              </h2>
+              <p className="mt-2 text-[12px] font-medium leading-5 text-[#182D4A]/60">
+                Jadwal yang Anda cari tidak ditemukan atau Anda tidak memiliki akses.
+              </p>
+              <button
+                type="button"
+                onClick={() => navigate("/tuk/jadwal")}
+                className="mt-6 inline-flex items-center gap-2 rounded-lg bg-[#CC6B27] px-5 py-2.5 text-[12px] font-bold text-white shadow-sm transition-all hover:bg-[#071E3D]"
+              >
+                <ArrowLeft size={16} />
+                Kembali ke Jadwal
+              </button>
+            </div>
           </div>
-
-          <h2 className="text-[20px] font-black text-[#071E3D]">
-            Jadwal Tidak Ditemukan
-          </h2>
-
-          <p className="mt-2 text-[12px] font-medium leading-5 text-[#182D4A]/60">
-            Jadwal yang Anda cari tidak ditemukan atau Anda tidak memiliki akses.
-          </p>
-
-          <button
-            type="button"
-            onClick={() => navigate("/tuk/jadwal")}
-            className="mt-6 inline-flex items-center gap-2 rounded-lg bg-[#CC6B27] px-5 py-2.5 text-[12px] font-bold text-white shadow-sm transition-all hover:bg-[#071E3D]"
-          >
-            <ArrowLeft size={16} />
-            Kembali ke Jadwal
-          </button>
-        </div>
+        </main>
       </div>
     );
   }
@@ -493,57 +507,12 @@ const VerifikasiTUK = () => {
         handleLogout={handleLogout}
       />
 
-      <main className="flex-1 overflow-x-hidden p-4 transition-all duration-300 md:p-6 lg:p-8">
-        <div className="mx-auto w-full max-w-[1500px] space-y-5">
-          <section className="overflow-hidden rounded-xl border border-[#071E3D]/10 bg-white shadow-sm">
-            <div className="border-b border-[#071E3D]/10 px-5 py-5 md:px-6">
-              <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-                <div>
-                  <button
-                    type="button"
-                    onClick={() => navigate(-1)}
-                    className="mb-3 inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-[#182D4A]/50 transition-colors hover:text-[#CC6B27]"
-                  >
-                    <ArrowLeft size={15} />
-                    Kembali
-                  </button>
+      <main className="min-w-0 flex-1 overflow-x-hidden">
+        <TukNavbar description="Kelola penugasan verifikator TUK pada jadwal uji kompetensi Anda." />
+        <div className="mx-auto w-full max-w-[1500px] space-y-5 px-4 pb-8 pt-4 md:px-6 lg:px-8">
 
-                  <h1 className="text-[24px] font-black text-[#071E3D] md:text-[28px]">
-                    Verifikasi{" "}
-                    <span className="text-[#CC6B27]">
-                      TUK
-                    </span>
-                  </h1>
 
-                  <p className="mt-1 max-w-3xl text-[13px] font-medium text-[#182D4A]/70">
-                    Kelola asesor yang bertugas sebagai verifikator TUK untuk jadwal{" "}
-                    <span className="font-bold text-[#071E3D]">
-                      {jadwal.nama_kegiatan || "-"}
-                    </span>
-                    .
-                  </p>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={handleRefresh}
-                  disabled={loading || refreshing}
-                  className="inline-flex items-center justify-center gap-2 rounded-lg border border-[#071E3D]/20 bg-white px-4 py-2.5 text-[12px] font-bold text-[#071E3D] transition-all hover:border-[#071E3D] hover:bg-[#071E3D] hover:text-white disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400"
-                >
-                  {refreshing ? (
-                    <Loader2
-                      size={15}
-                      className="animate-spin"
-                    />
-                  ) : (
-                    <RefreshCcw size={15} />
-                  )}
-                  Refresh
-                </button>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 gap-4 p-5 md:grid-cols-3 md:p-6">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
               <MiniStat
                 icon={<UserCheck size={22} />}
                 label="Verifikator Ditugaskan"
@@ -566,8 +535,7 @@ const VerifikasiTUK = () => {
                     : "blue"
                 }
               />
-            </div>
-          </section>
+          </div>
 
           <section className="overflow-hidden rounded-xl border border-[#071E3D]/10 bg-white shadow-sm">
             <SectionHeader
@@ -617,31 +585,7 @@ const VerifikasiTUK = () => {
             />
 
             <div className="p-5 md:p-6">
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-                <LimitCard
-                  label="Ditugaskan"
-                  value={activeAsesor.length}
-                  text="verifikator"
-                  icon={<UserCheck size={18} />}
-                />
-
-                <LimitCard
-                  label="Tersedia"
-                  value={availableCount}
-                  text="asesor"
-                  icon={<UserPlus size={18} />}
-                />
-
-                <LimitCard
-                  label="Dipilih"
-                  value={selected.length}
-                  text="baru"
-                  icon={<CheckCircle size={18} />}
-                  highlight={selected.length > 0}
-                />
-              </div>
-
-              <div className="relative mt-5">
+              <div className="relative">
                 <Search
                   size={17}
                   className="absolute left-4 top-1/2 -translate-y-1/2 text-[#182D4A]/40"
@@ -814,26 +758,26 @@ const VerifikasiTUK = () => {
                                 Tidak Bisa Dipilih
                               </button>
                             ) : isAssigned ? (
-                              <>
-                                <div className="flex w-full items-center justify-center gap-2 rounded-lg border border-green-200 bg-green-50 px-4 py-2.5 text-[11px] font-bold text-green-600">
-                                  <BadgeCheck size={15} />
+                              <div className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
+                                <div className="flex min-h-[42px] items-center justify-center gap-2 rounded-lg border border-green-200 bg-green-50 px-3 py-2.5 text-[11px] font-bold text-green-600">
+                                  <BadgeCheck size={15} className="shrink-0" />
                                   Sudah Ditugaskan
                                 </div>
 
                                 <button
                                   type="button"
                                   onClick={() =>
-                                    handleDeleteAsesor(
+                                    handleCancelAssignment(
                                       idUser,
                                       asesor.nama_lengkap
                                     )
                                   }
-                                  className="mt-2 flex w-full items-center justify-center gap-2 rounded-lg border border-red-100 bg-white px-4 py-2.5 text-[11px] font-bold text-red-500 transition-all hover:border-red-500 hover:bg-red-500 hover:text-white"
+                                  className="flex min-h-[42px] items-center justify-center gap-2 rounded-lg border border-red-100 bg-white px-3 py-2.5 text-center text-[10px] font-bold leading-tight text-red-500 transition-all hover:border-red-500 hover:bg-red-500 hover:text-white sm:text-[11px]"
                                 >
-                                  <Trash2 size={14} />
-                                  Hapus dari Verifikasi
+                                  <X size={14} className="shrink-0" />
+                                  Batalkan Penugasan dari Jadwal Ini
                                 </button>
-                              </>
+                              </div>
                             ) : isSelected ? (
                               <button
                                 type="button"
@@ -1029,51 +973,6 @@ function MiniStat({
   );
 }
 
-function LimitCard({
-  label,
-  value,
-  text,
-  icon,
-  highlight = false,
-}) {
-  return (
-    <div
-      className={`rounded-lg border p-4 ${
-        highlight
-          ? "border-[#CC6B27]/20 bg-[#CC6B27]/5"
-          : "border-[#071E3D]/10 bg-[#FAFAFA]"
-      }`}
-    >
-      <div className="flex items-center justify-between gap-3">
-        <div>
-          <p className="text-[9px] font-bold uppercase tracking-widest text-[#182D4A]/50">
-            {label}
-          </p>
-
-          <div className="mt-1 flex items-end gap-2">
-            <p className="text-[22px] font-black text-[#071E3D]">
-              {value}
-            </p>
-
-            <span className="mb-1 text-[10px] font-bold text-[#182D4A]/50">
-              {text}
-            </span>
-          </div>
-        </div>
-
-        <div
-          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${
-            highlight
-              ? "bg-[#CC6B27]/10 text-[#CC6B27]"
-              : "bg-white text-[#CC6B27]"
-          }`}
-        >
-          {icon}
-        </div>
-      </div>
-    </div>
-  );
-}
 
 function EmptyState({
   icon,

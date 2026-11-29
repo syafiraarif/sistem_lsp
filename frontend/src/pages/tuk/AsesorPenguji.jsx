@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import axios from "axios";
 import { useNavigate, useParams } from "react-router-dom";
 import SidebarTUK from "../../components/sidebar/SidebarTuk";
+import TukNavbar from "../../components/navbar/TukNavbar";
 import { ArrowLeft, Award, BadgeCheck, Calendar, CalendarClock, ClipboardList, Hash, Inbox, Loader2, Phone, RefreshCcw, Search, ShieldCheck, ShieldX, UserPlus, Users, X } from "lucide-react";
 import { notifikasi } from "../../components/ui/notifikasi";
 
@@ -531,7 +532,7 @@ const AsesorPenguji = () => {
       ]
     );
 
-  const handleDeleteAsesor =
+  const handleCancelAsesor =
     useCallback(
       async (idUser) => {
         const asesor =
@@ -551,9 +552,9 @@ const AsesorPenguji = () => {
 
         const confirmed =
           await notifikasi.konfirmasi(
-            "Hapus Asesor?",
-            `Yakin ingin menghapus ${namaAsesor} dari jadwal ini?`,
-            "Ya, Hapus",
+            "Batalkan Penugasan?",
+            `Yakin ingin membatalkan penugasan ${namaAsesor} dari jadwal ini?`,
+            "Ya, Batalkan",
             "Batal",
             "warning",
             "danger"
@@ -571,8 +572,8 @@ const AsesorPenguji = () => {
           );
 
           await notifikasi.sukses(
-            "Berhasil Dihapus",
-            `${namaAsesor} berhasil dihapus dari jadwal.`
+            "Penugasan Dibatalkan",
+            `${namaAsesor} berhasil dibatalkan penugasannya dari jadwal ini.`
           );
 
           await fetchData(
@@ -580,7 +581,7 @@ const AsesorPenguji = () => {
           );
         } catch (err) {
           console.error(
-            "Delete asesor error:",
+            "Cancel assignment error:",
             err?.response?.data ||
               err
           );
@@ -591,9 +592,9 @@ const AsesorPenguji = () => {
             "";
 
           await notifikasi.gagal(
-            "Gagal Menghapus",
+            "Gagal Membatalkan Penugasan",
             message ||
-              "Asesor gagal dihapus dari jadwal."
+              "Penugasan asesor gagal dibatalkan dari jadwal."
           );
         }
       },
@@ -615,53 +616,58 @@ const AsesorPenguji = () => {
 
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#FAFAFA]">
-        <div className="rounded-xl border border-[#071E3D]/10 bg-white p-8 text-center shadow-sm">
-          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-lg bg-[#CC6B27]/10 text-[#CC6B27]">
-            <Loader2
-              size={25}
-              className="animate-spin"
-            />
+      <div className="flex min-h-screen bg-[#FAFAFA]">
+        <SidebarTUK
+          isOpen={sidebarOpen}
+          setIsOpen={setSidebarOpen}
+          onLogout={handleLogout}
+        />
+        <main className="min-w-0 flex-1 overflow-x-hidden">
+          <TukNavbar description="Kelola asesor penguji dan penugasan tim asesmen pada jadwal uji kompetensi." />
+          <div className="flex min-h-[70vh] items-center justify-center px-4 py-8 md:px-6">
+            <div className="w-full max-w-md rounded-xl border border-[#071E3D]/10 bg-white p-8 text-center shadow-sm">
+              <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-lg bg-[#CC6B27]/10 text-[#CC6B27]">
+                <Loader2 size={25} className="animate-spin" />
+              </div>
+              <p className="text-[15px] font-black text-[#071E3D]">Memuat Data Asesor</p>
+              <p className="mt-1 text-[11px] font-medium text-[#182D4A]/55">Mohon tunggu sebentar...</p>
+            </div>
           </div>
-          <p className="text-[15px] font-black text-[#071E3D]">
-            Memuat Data Asesor
-          </p>
-          <p className="mt-1 text-[11px] font-medium text-[#182D4A]/55">
-            Mohon tunggu sebentar...
-          </p>
-        </div>
+        </main>
       </div>
     );
   }
 
   if (!jadwal) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#FAFAFA] p-6">
-        <div className="w-full max-w-md rounded-xl border border-[#071E3D]/10 bg-white p-8 text-center shadow-sm">
-          <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-lg bg-[#CC6B27]/10 text-[#CC6B27]">
-            <Inbox size={28} />
+      <div className="flex min-h-screen bg-[#FAFAFA]">
+        <SidebarTUK
+          isOpen={sidebarOpen}
+          setIsOpen={setSidebarOpen}
+          onLogout={handleLogout}
+        />
+        <main className="min-w-0 flex-1 overflow-x-hidden">
+          <TukNavbar description="Kelola asesor penguji dan penugasan tim asesmen pada jadwal uji kompetensi." />
+          <div className="flex min-h-[65vh] items-center justify-center px-4 py-8 md:px-6">
+            <div className="w-full max-w-md rounded-xl border border-[#071E3D]/10 bg-white p-8 text-center shadow-sm">
+              <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-lg bg-[#CC6B27]/10 text-[#CC6B27]">
+                <Inbox size={28} />
+              </div>
+              <h2 className="text-[20px] font-black text-[#071E3D]">Jadwal Tidak Ditemukan</h2>
+              <p className="mt-2 text-[12px] font-medium leading-5 text-[#182D4A]/60">
+                Jadwal yang Anda cari tidak ditemukan atau Anda tidak memiliki akses.
+              </p>
+              <button
+                type="button"
+                onClick={() => navigate("/tuk/jadwal")}
+                className="mt-6 inline-flex items-center gap-2 rounded-lg bg-[#CC6B27] px-5 py-2.5 text-[12px] font-bold text-white shadow-sm transition-all hover:bg-[#071E3D]"
+              >
+                <ArrowLeft size={16} />
+                Kembali ke Jadwal
+              </button>
+            </div>
           </div>
-          <h2 className="text-[20px] font-black text-[#071E3D]">
-            Jadwal Tidak Ditemukan
-          </h2>
-          <p className="mt-2 text-[12px] font-medium leading-5 text-[#182D4A]/60">
-            Jadwal yang Anda cari tidak ditemukan atau Anda tidak memiliki akses.
-          </p>
-          <button
-            type="button"
-            onClick={() =>
-              navigate(
-                "/tuk/jadwal"
-              )
-            }
-            className="mt-6 inline-flex items-center gap-2 rounded-lg bg-[#CC6B27] px-5 py-2.5 text-[12px] font-bold text-white shadow-sm transition-all hover:bg-[#071E3D]"
-          >
-            <ArrowLeft
-              size={16}
-            />
-            Kembali ke Jadwal
-          </button>
-        </div>
+        </main>
       </div>
     );
   }
@@ -669,135 +675,39 @@ const AsesorPenguji = () => {
   return (
     <div className="flex min-h-screen bg-[#FAFAFA]">
       <SidebarTUK
-        isOpen={
-          sidebarOpen
-        }
-        setIsOpen={
-          setSidebarOpen
-        }
-        onLogout={
-          handleLogout
-        }
+        isOpen={sidebarOpen}
+        setIsOpen={setSidebarOpen}
+        onLogout={handleLogout}
       />
 
-      <main className="flex-1 overflow-x-hidden p-4 transition-all duration-300 md:p-6 lg:p-8">
-        <div className="mx-auto w-full max-w-[1500px] space-y-5">
-          <section className="overflow-hidden rounded-xl border border-[#071E3D]/10 bg-white shadow-sm">
-            <div className="border-b border-[#071E3D]/10 px-5 py-5 md:px-6">
-              <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-                <div>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      navigate(-1)
-                    }
-                    className="mb-3 inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-[#182D4A]/50 transition-colors hover:text-[#CC6B27]"
-                  >
-                    <ArrowLeft
-                      size={15}
-                    />
-                    Kembali
-                  </button>
+      <main className="min-w-0 flex-1 overflow-x-hidden">
+        <TukNavbar description="Kelola asesor penguji dan penugasan tim asesmen pada jadwal uji kompetensi." />
+        <div className="mx-auto w-full max-w-[1500px] space-y-5 px-4 pb-8 pt-4 md:px-6 lg:px-8">
 
-                  <h1 className="text-[24px] font-black text-[#071E3D] md:text-[28px]">
-                    Asesor{" "}
-                    <span className="text-[#CC6B27]">
-                      Penguji
-                    </span>
-                  </h1>
-
-                  <p className="mt-1 max-w-3xl text-[13px] font-medium leading-5 text-[#182D4A]/70">
-                    Kelola asesor penguji yang ditugaskan pada jadwal{" "}
-                    <span className="font-bold text-[#071E3D]">
-                      {jadwal.nama_kegiatan ||
-                        "-"}
-                    </span>
-                    .
-                  </p>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={
-                    handleRefresh
-                  }
-                  disabled={
-                    loading ||
-                    refreshing
-                  }
-                  className="inline-flex items-center justify-center gap-2 rounded-lg border border-[#071E3D]/20 bg-white px-4 py-2.5 text-[12px] font-bold text-[#071E3D] shadow-sm transition-all hover:border-[#071E3D] hover:bg-[#071E3D] hover:text-white disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400"
-                >
-                  {refreshing ? (
-                    <Loader2
-                      size={15}
-                      className="animate-spin"
-                    />
-                  ) : (
-                    <RefreshCcw
-                      size={15}
-                    />
-                  )}
-                  Refresh
-                </button>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 gap-4 p-5 md:grid-cols-4 md:p-6">
-              <MiniStat
-                icon={
-                  <Users
-                    size={22}
-                  />
-                }
-                label="Jumlah Asesi"
-                value={
-                  jumlahAsesi
-                }
-              />
-
-              <MiniStat
-                icon={
-                  <ShieldCheck
-                    size={22}
-                  />
-                }
-                label="Minimal Asesor"
-                value={
-                  `${minimalAsesor} orang`
-                }
-                tone="green"
-              />
-
-              <MiniStat
-                icon={
-                  <UserPlus
-                    size={22}
-                  />
-                }
-                label="Asesor Ditugaskan"
-                value={
-                  asesorJadwal.length
-                }
-              />
-
-              <MiniStat
-                icon={
-                  <ClipboardList
-                    size={22}
-                  />
-                }
-                label="Asesor Tersedia"
-                value={
-                  allAsesor.filter(
-                    (item) =>
-                      item.tersedia !==
-                      false
-                  ).length
-                }
-                tone="blue"
-              />
-            </div>
-          </section>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <MiniStat
+              icon={<Users size={22} />}
+              label="Jumlah Asesi"
+              value={jumlahAsesi}
+            />
+            <MiniStat
+              icon={<ShieldCheck size={22} />}
+              label="Minimal Asesor"
+              value={`${minimalAsesor} orang`}
+              tone="green"
+            />
+            <MiniStat
+              icon={<UserPlus size={22} />}
+              label="Asesor Ditugaskan"
+              value={asesorJadwal.length}
+            />
+            <MiniStat
+              icon={<ClipboardList size={22} />}
+              label="Asesor Tersedia"
+              value={allAsesor.filter((item) => item.tersedia !== false).length}
+              tone="blue"
+            />
+          </div>
 
           <section className="overflow-hidden rounded-xl border border-[#071E3D]/10 bg-white shadow-sm">
             <SectionHeader
@@ -1162,11 +1072,20 @@ const AsesorPenguji = () => {
 
                             <div className="mt-4">
                               {isAssigned ? (
-                                <div className="flex w-full items-center justify-center gap-2 rounded-lg border border-green-200 bg-green-50 px-4 py-2.5 text-[11px] font-bold text-green-600">
-                                  <BadgeCheck
-                                    size={15}
-                                  />
-                                  Sudah Ditugaskan
+                                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                                  <div className="flex min-h-[42px] items-center justify-center gap-2 rounded-lg border border-green-200 bg-green-50 px-3 py-2 text-center text-[10px] font-bold text-green-600 sm:text-[11px]">
+                                    <BadgeCheck size={15} className="shrink-0" />
+                                    <span>Sudah Ditugaskan</span>
+                                  </div>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleCancelAsesor(idUser)}
+                                    className="flex min-h-[42px] items-center justify-center gap-2 rounded-lg border border-red-200 bg-white px-3 py-2 text-center text-[10px] font-bold leading-tight text-red-500 transition-all hover:border-red-500 hover:bg-red-500 hover:text-white sm:text-[11px]"
+                                    title="Batalkan penugasan asesor dari jadwal ini"
+                                  >
+                                    <X size={15} className="shrink-0" />
+                                    <span>Batalkan Penugasan dari Jadwal Ini</span>
+                                  </button>
                                 </div>
                               ) : isConflict ? (
                                 <button
@@ -1216,22 +1135,6 @@ const AsesorPenguji = () => {
                               )}
                             </div>
 
-                            {isAssigned && (
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  handleDeleteAsesor(
-                                    idUser
-                                  )
-                                }
-                                className="mt-2 flex w-full items-center justify-center gap-2 rounded-lg border border-red-100 bg-white px-4 py-2.5 text-[11px] font-bold text-red-500 transition-all hover:border-red-500 hover:bg-red-500 hover:text-white"
-                              >
-                                <X
-                                  size={15}
-                                />
-                                Hapus dari Jadwal
-                              </button>
-                            )}
                           </div>
                         );
                       }

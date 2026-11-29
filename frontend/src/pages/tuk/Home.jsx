@@ -1,293 +1,568 @@
-// frontend/src/pages/tuk/HomeTUK.jsx
-import React, { useState, useEffect } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import axios from "axios";
 import { useNavigate } from "react-router-dom";
 import SidebarTUK from "../../components/sidebar/SidebarTuk";
+import TukNavbar from "../../components/navbar/TukNavbar";
 import {
+  CalendarCheck,
   CalendarDays,
-  Users,
-  Clock,
-  CheckCircle,
-  RefreshCcw,
-  Loader2,
-  ShieldCheck,
+  CheckCircle2,
   ChevronRight,
-  ClipboardCheck,
-  Bell,
-  KeyRound,
-  FileText,
-  Activity,
-  Server,
-  Building
+  Clock3,
+  Loader2,
+  MapPin,
+  Users,
+  Wifi,
+  Building2,
+  ClipboardList,
+  AlertCircle,
 } from "lucide-react";
+
+const API_BASE =
+  import.meta.env.VITE_API_BASE ||
+  "http://localhost:3000/api";
+
+const api = axios.create({
+  baseURL: API_BASE,
+});
+
+api.interceptors.request.use(
+  (config) => {
+    const token = localStorage.getItem("token");
+
+    if (token) {
+      config.headers.Authorization = `Bearer ${token}`;
+    }
+
+    return config;
+  },
+  (error) => Promise.reject(error)
+);
 
 const HomeTUK = () => {
   const navigate = useNavigate();
+
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [user, setUser] = useState({ nama: "Admin TUK" });
-  const [loading, setLoading] = useState(false);
+  const [jadwal, setJadwal] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  const loadData = useCallback(
+    async () => {
+      setLoading(true);
+      setError("");
+
+      try {
+        const response = await api.get("/tuk/jadwal");
+
+        const data = Array.isArray(response.data?.data)
+          ? response.data.data
+          : [];
+
+        setJadwal(data);
+      } catch (err) {
+        console.error("Gagal mengambil data dashboard TUK:", err);
+
+        if (err.response?.status === 401) {
+          localStorage.removeItem("token");
+          navigate("/login");
+          return;
+        }
+
+        setError(
+          err.response?.data?.message ||
+            "Gagal mengambil data dashboard TUK."
+        );
+      } finally {
+        setLoading(false);
+      }
+    },
+    [navigate]
+  );
 
   useEffect(() => {
-    const userData = localStorage.getItem("user");
-    if (userData) {
-      try {
-        const parsedUser = JSON.parse(userData);
-        setUser({
-          nama: parsedUser.nama_tuk || parsedUser.nama || parsedUser.name || parsedUser.username || "Admin TUK",
-          email: parsedUser.email,
-        });
-      } catch (e) {
-        console.error("Failed to parse user data", e);
-      }
-    }
-  }, []);
+    loadData();
+  }, [loadData]);
 
-  const handleRefresh = () => {
-    setLoading(true);
-    // Simulasi refresh data
-    setTimeout(() => {
-      setLoading(false);
-    }, 1000);
+  const formatDate = (date) => {
+    if (!date) {
+      return "-";
+    }
+
+    const parsed = new Date(date);
+
+    if (Number.isNaN(parsed.getTime())) {
+      return "-";
+    }
+
+    return parsed.toLocaleDateString("id-ID", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+    });
   };
 
-  const stats = [
-    {
-      label: "Total Jadwal",
-      value: "12",
-      icon: <CalendarDays size={22} />,
-      tone: "orange",
-    },
-    {
-      label: "Peserta Terdaftar",
-      value: "156",
-      icon: <Users size={22} />,
-      tone: "blue",
-    },
-    {
-      label: "Jadwal Aktif",
-      value: "3",
-      icon: <Clock size={22} />,
-      tone: "orange",
-    },
-    {
-      label: "Jadwal Selesai",
-      value: "9",
-      icon: <CheckCircle size={22} />,
-      tone: "green",
-    },
-  ];
 
-  const announcements = [
-    {
-      title: "Penting: Pembaruan Sistem Jadwal",
-      date: "20 Jan 2025",
-      desc: "Sistem jadwal TUK akan mengalami maintenance rutin pada hari Minggu.",
-    },
-    {
-      title: "Reminder: Kelengkapan Data Profil",
-      date: "18 Jan 2025",
-      desc: "Pastikan data profil TUK Anda sudah lengkap dan valid untuk verifikasi.",
-    },
-    {
-      title: "Jadwal Uji Kompetensi Bulan Februari",
-      date: "15 Jan 2025",
-      desc: "Pendaftaran gelombang baru telah dibuka untuk peserta umum.",
-    },
-  ];
 
-  const menuCards = [
-    {
-      icon: <CalendarDays size={20} />,
-      title: "Kelola Jadwal",
-      desc: "Buat, lihat, dan kelola jadwal uji kompetensi yang tersedia.",
-      path: "/tuk/jadwal",
-      tone: "orange",
-    },
-    {
-      icon: <Building size={20} />,
-      title: "Profile TUK",
-      desc: "Lengkapi dan perbarui data profil Tempat Uji Kompetensi Anda.",
-      path: "/tuk/profile",
-      tone: "orange",
-    },
-    {
-      icon: <KeyRound size={20} />,
-      title: "Lupa Password",
-      desc: "Akses halaman bantuan akun untuk proses pemulihan password.",
-      path: "/tuk/lupa-password",
-      tone: "orange",
-    },
-    {
-      icon: <FileText size={20} />,
-      title: "Dokumen & Panduan",
-      desc: "Unduh format dokumen kelengkapan pelaksanaan asesmen.",
-      path: "/tuk/dokumen", // Sesuaikan dengan route jika ada
-      tone: "orange",
-    },
-  ];
+  const stats = useMemo(() => {
+    const totalJadwal = jadwal.length;
+
+    const jadwalAktif = jadwal.filter(
+      (item) =>
+        item?.status === "open" ||
+        item?.status === "ongoing" ||
+        item?.status === "disetujui"
+    ).length;
+
+    const jadwalSelesai = jadwal.filter(
+      (item) => item?.status === "selesai"
+    ).length;
+
+    const totalAsesi = jadwal.reduce(
+      (total, item) =>
+        total + (Number(item?.kuota) || 0),
+      0
+    );
+
+    return {
+      totalJadwal,
+      jadwalAktif,
+      jadwalSelesai,
+      totalAsesi,
+    };
+  }, [jadwal]);
+
+  const statusSummary = useMemo(() => {
+    return {
+      open: jadwal.filter(
+        (item) => item?.status === "open"
+      ).length,
+      ongoing: jadwal.filter(
+        (item) => item?.status === "ongoing"
+      ).length,
+      selesai: jadwal.filter(
+        (item) => item?.status === "selesai"
+      ).length,
+      draft: jadwal.filter(
+        (item) => item?.status === "draft"
+      ).length,
+    };
+  }, [jadwal]);
+
+  const jadwalTerbaru = useMemo(() => {
+    return [...jadwal]
+      .sort((a, b) => {
+        const dateA = a?.created_at
+          ? new Date(a.created_at).getTime()
+          : 0;
+
+        const dateB = b?.created_at
+          ? new Date(b.created_at).getTime()
+          : 0;
+
+        return dateB - dateA;
+      })
+      .slice(0, 5);
+  }, [jadwal]);
+
+  if (loading) {
+    return (
+      <div className="flex min-h-screen bg-[#FAFAFA]">
+        <SidebarTUK
+          isOpen={sidebarOpen}
+          setIsOpen={setSidebarOpen}
+        />
+
+        <main className="min-w-0 flex-1 overflow-x-hidden">
+          <TukNavbar />
+
+          <div className="flex min-h-[70vh] items-center justify-center px-4">
+            <div className="flex flex-col items-center">
+              <Loader2
+                size={32}
+                className="animate-spin text-[#CC6B27]"
+              />
+
+              <p className="mt-3 text-[13px] font-bold text-[#071E3D]">
+                Memuat dashboard TUK...
+              </p>
+
+              <p className="mt-1 text-[11px] font-medium text-[#182D4A]/50">
+                Mengambil data jadwal dan peserta.
+              </p>
+            </div>
+          </div>
+        </main>
+      </div>
+    );
+  }
 
   return (
-    <div className="min-h-screen bg-[#FAFAFA] flex">
-      <SidebarTUK isOpen={sidebarOpen} setIsOpen={setSidebarOpen} />
-      
-      <main className="flex-1 overflow-x-hidden p-4 md:p-6 lg:p-8">
-        <div className="mx-auto w-full max-w-[1500px] space-y-5">
-          
-          {/* Section 1: Header & Stats */}
-          <section className="overflow-hidden rounded-xl border border-[#071E3D]/10 bg-white shadow-sm">
-            <div className="border-b border-[#071E3D]/10 px-5 py-5 md:px-6">
-              <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+    <div className="flex min-h-screen bg-[#FAFAFA]">
+      <SidebarTUK
+        isOpen={sidebarOpen}
+        setIsOpen={setSidebarOpen}
+      />
+
+      <main className="min-w-0 flex-1 overflow-x-hidden">
+        <TukNavbar description="Pantau jadwal uji kompetensi, jumlah asesi, status pelaksanaan, dan aktivitas Tempat Uji Kompetensi Anda." />
+
+        <div className="mx-auto flex w-full max-w-[1600px] flex-col gap-6 px-4 pb-8 pt-4 md:px-6 lg:px-8">
+          {error && (
+            <div className="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-red-600">
+              <AlertCircle
+                size={18}
+                className="mt-0.5 shrink-0"
+              />
+
+              <div className="min-w-0 flex-1">
+                <p className="text-[12px] font-bold">
+                  Gagal memuat data
+                </p>
+
+                <p className="mt-0.5 text-[11px] font-medium">
+                  {error}
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => loadData()}
+                className="shrink-0 rounded-lg border border-red-200 bg-white px-3 py-1.5 text-[10px] font-bold text-red-600 transition-colors hover:bg-red-50"
+              >
+                Coba Lagi
+              </button>
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <StatCard
+              icon={<CalendarDays size={22} />}
+              label="Total Jadwal"
+              value={stats.totalJadwal}
+              tone="orange"
+            />
+
+            <StatCard
+              icon={<Clock3 size={22} />}
+              label="Jadwal Aktif"
+              value={stats.jadwalAktif}
+              tone="navy"
+            />
+
+            <StatCard
+              icon={<CheckCircle2 size={22} />}
+              label="Jadwal Selesai"
+              value={stats.jadwalSelesai}
+              tone="green"
+            />
+
+            <StatCard
+              icon={<Users size={22} />}
+              label="Total Asesi"
+              value={stats.totalAsesi}
+              tone="blue"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+            <section className="overflow-hidden rounded-xl border border-[#071E3D]/10 bg-white shadow-sm lg:col-span-2">
+              <div className="flex items-center justify-between gap-3 border-b-4 border-[#CC6B27] bg-[#071E3D] px-5 py-4 md:px-6">
                 <div>
-                  <h1 className="text-[24px] font-black text-[#071E3D] md:text-[28px]">
-                    Selamat Datang, {user.nama}
-                  </h1>
-                  <p className="mt-1 text-[13px] font-medium text-[#182D4A]/70">
-                    Ringkasan aktivitas Tempat Uji Kompetensi, jadwal aktif, peserta terdaftar, dan informasi terbaru.
+                  <h2 className="flex items-center gap-2 text-[14px] font-bold uppercase tracking-wider text-white">
+                    <ClipboardList
+                      size={18}
+                      className="text-[#CC6B27]"
+                    />
+                    Jadwal Terbaru
+                  </h2>
+
+                  <p className="mt-1 text-[11px] font-medium text-white/55">
+                    Aktivitas jadwal yang terakhir dibuat.
                   </p>
                 </div>
+
                 <button
                   type="button"
-                  onClick={handleRefresh}
-                  disabled={loading}
-                  className="rounded-lg border border-[#071E3D]/20 bg-white px-4 py-2.5 text-[12px] font-bold text-[#071E3D] shadow-sm transition-all hover:border-[#071E3D] hover:bg-[#071E3D] hover:text-white disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400 shrink-0"
+                  onClick={() =>
+                    navigate("/tuk/jadwal")
+                  }
+                  className="hidden items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-white/70 transition-colors hover:text-[#CC6B27] sm:flex"
                 >
-                  <span className="flex items-center justify-center gap-2">
-                    {loading ? (
-                      <Loader2 size={15} className="animate-spin" />
-                    ) : (
-                      <RefreshCcw size={15} />
-                    )}
-                    Refresh 
-                  </span>
+                  Semua Jadwal
+                  <ChevronRight size={14} />
                 </button>
               </div>
-            </div>
-            
-            <div className="grid grid-cols-1 gap-4 p-5 md:grid-cols-2 xl:grid-cols-4 md:p-6">
-              {stats.map((stat, idx) => (
-                <MiniStat
-                  key={idx}
-                  icon={stat.icon}
-                  label={stat.label}
-                  value={stat.value}
-                  tone={stat.tone}
-                />
-              ))}
-            </div>
-          </section>
 
-          {/* Section 2: Menu Utama & Pengumuman */}
-          <section className="grid grid-cols-1 items-stretch gap-5 xl:grid-cols-[1fr_380px]">
-            {/* Kiri: Menu Utama */}
-            <section className="overflow-hidden rounded-xl border border-[#071E3D]/10 bg-white shadow-sm">
-              <div className="border-b-4 border-[#CC6B27] bg-[#071E3D] px-5 py-3.5 md:px-6">
-                <h2 className="flex items-center gap-2 text-[12px] font-bold uppercase tracking-wider text-white">
-                  <ClipboardCheck size={17} className="text-[#CC6B27]" />
-                  Menu Cepat TUK
-                </h2>
-              </div>
-              <div className="p-5 md:p-6">
-                <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                  {menuCards.map((item) => (
-                    <MenuCard
-                      key={item.title}
-                      icon={item.icon}
-                      title={item.title}
-                      desc={item.desc}
-                      tone={item.tone}
-                      onClick={() => navigate(item.path)}
+              <div className="overflow-x-auto">
+                {jadwalTerbaru.length === 0 ? (
+                  <div className="p-6">
+                    <EmptyState
+                      icon={
+                        <ClipboardList size={22} />
+                      }
+                      title="Belum Ada Aktivitas"
+                      description="Belum ada jadwal yang dibuat oleh TUK."
                     />
-                  ))}
-                </div>
+                  </div>
+                ) : (
+                  <table className="w-full min-w-[650px] border-collapse text-left">
+                    <thead>
+                      <tr className="border-b border-[#071E3D]/10 bg-[#FAFAFA] text-[10px] font-bold uppercase tracking-wider text-[#071E3D]">
+                        <th className="px-5 py-3.5">
+                          Skema
+                        </th>
+
+                        <th className="px-5 py-3.5">
+                          Tanggal
+                        </th>
+
+                        <th className="px-5 py-3.5 text-center">
+                          Asesi
+                        </th>
+
+                        <th className="px-5 py-3.5 text-center">
+                          Pelaksanaan
+                        </th>
+                      </tr>
+                    </thead>
+
+                    <tbody>
+                      {jadwalTerbaru.map(
+                        (item, index) => {
+                          const skema = item?.skema || {};
+                          const metode = String(item?.pelaksanaan_uji || "").toLowerCase();
+                          const metodeLabel =
+                            metode === "online"
+                              ? "Online"
+                              : metode === "offline"
+                                ? "Offline"
+                                : "Belum Ditentukan";
+                          const metodeClass =
+                            metode === "online"
+                              ? "border-blue-200 bg-blue-50 text-blue-700"
+                              : metode === "offline"
+                                ? "border-orange-200 bg-orange-50 text-[#CC6B27]"
+                                : "border-slate-200 bg-slate-50 text-slate-500";
+
+                          return (
+                            <tr
+                              key={
+                                item.id_jadwal ||
+                                index
+                              }
+                              onClick={() => navigate("/tuk/jadwal")}
+                              className="cursor-pointer border-b border-[#071E3D]/5 transition-colors last:border-0 hover:bg-[#CC6B27]/5"
+                            >
+                              <td className="px-5 py-4">
+                                <p className="max-w-[260px] truncate text-[12px] font-bold text-[#071E3D]">
+                                  {skema.judul_skema ||
+                                    item.nama_kegiatan ||
+                                    "Jadwal Uji Kompetensi"}
+                                </p>
+
+                                <p className="mt-1 text-[10px] font-medium text-[#182D4A]/50">
+                                  {item.nama_kegiatan ||
+                                    "-"}
+                                </p>
+                              </td>
+
+                              <td className="px-5 py-4 text-[11px] font-medium text-[#182D4A]/70">
+                                {formatDate(
+                                  item.tgl_awal
+                                )}
+                              </td>
+
+                              <td className="px-5 py-4 text-center">
+                                <span className="inline-flex items-center gap-1.5 rounded-lg bg-[#071E3D]/5 px-2.5 py-1.5 text-[10px] font-bold text-[#071E3D]">
+                                  <Users size={12} />
+                                  {Number(
+                                    item.kuota
+                                  ) || 0}
+                                </span>
+                              </td>
+
+                              <td className="px-5 py-4 text-center">
+                                <span className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[9px] font-bold uppercase tracking-wider ${metodeClass}`}>
+                                  {metode === "online" ? (
+                                    <Wifi size={12} />
+                                  ) : metode === "offline" ? (
+                                    <Building2 size={12} />
+                                  ) : null}
+                                  {metodeLabel}
+                                </span>
+                              </td>
+                            </tr>
+                          );
+                        }
+                      )}
+                    </tbody>
+                  </table>
+                )}
               </div>
             </section>
 
-            {/* Kanan: Pengumuman */}
-            <aside className="flex h-full flex-col overflow-hidden rounded-xl border border-[#071E3D]/10 bg-white shadow-sm">
-              <div className="border-b-4 border-[#CC6B27] bg-[#071E3D] px-5 py-3.5">
-                <div className="flex items-center justify-between gap-3">
-                  <h2 className="flex items-center gap-2 text-[12px] font-bold uppercase tracking-wider text-white">
-                    <Bell size={17} className="text-[#CC6B27]" />
-                    Pengumuman
-                  </h2>
-                </div>
-              </div>
-              <div className="flex flex-1 flex-col p-5">
-                {announcements.length === 0 ? (
-                  <div className="flex flex-1 items-center justify-center">
-                    <div className="w-full rounded-lg border border-dashed border-[#071E3D]/15 bg-[#FAFAFA] p-8 text-center">
-                      <Bell size={34} className="mx-auto mb-3 text-[#071E3D]/20" />
-                      <p className="text-[14px] font-bold text-[#071E3D]">
-                        Belum Ada Pengumuman
-                      </p>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="space-y-3">
-                    {announcements.map((item, index) => (
-                      <AnnouncementCard key={index} item={item} />
-                    ))}
-                  </div>
-                )}
-              </div>
-            </aside>
-          </section>
-
-          {/* Section 3: Status Sistem */}
-          <section className="overflow-hidden rounded-xl border border-[#071E3D]/10 bg-white shadow-sm">
-            <div className="flex flex-col gap-3 border-b border-[#071E3D]/10 px-5 py-4 md:flex-row md:items-center md:justify-between md:px-6">
-              <div>
-                <h2 className="flex items-center gap-2 text-[16px] font-bold text-[#071E3D]">
-                  <Activity size={18} className="text-[#CC6B27]" />
-                  Status Sistem
+            <section className="overflow-hidden rounded-xl border border-[#071E3D]/10 bg-white shadow-sm">
+              <div className="border-b-4 border-[#CC6B27] bg-[#071E3D] px-5 py-4">
+                <h2 className="flex items-center gap-2 text-[14px] font-bold uppercase tracking-wider text-white">
+                  <ActivityIcon />
+                  Status Jadwal
                 </h2>
-                <p className="mt-1 text-[12px] font-medium text-[#182D4A]/60">
-                  Pemantauan operasional sistem dashboard TUK.
+
+                <p className="mt-1 text-[11px] font-medium text-white/55">
+                  Distribusi status seluruh jadwal TUK.
                 </p>
               </div>
-              <div className="rounded-lg border border-emerald-500/20 bg-emerald-50 px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-emerald-600">
-                Operational
+
+              <div className="space-y-3 p-5">
+                <StatusSummary
+                  icon={
+                    <CalendarCheck
+                      size={18}
+                    />
+                  }
+                  label="Jadwal Terbuka"
+                  value={statusSummary.open}
+                  tone="green"
+                />
+
+                <StatusSummary
+                  icon={
+                    <Clock3 size={18} />
+                  }
+                  label="Sedang Berlangsung"
+                  value={statusSummary.ongoing}
+                  tone="orange"
+                />
+
+                <StatusSummary
+                  icon={
+                    <CheckCircle2
+                      size={18}
+                    />
+                  }
+                  label="Selesai"
+                  value={statusSummary.selesai}
+                  tone="blue"
+                />
+
+                <StatusSummary
+                  icon={
+                    <ClipboardList
+                      size={18}
+                    />
+                  }
+                  label="Draft"
+                  value={statusSummary.draft}
+                  tone="gray"
+                />
               </div>
+
+              <div className="border-t border-[#071E3D]/10 bg-[#FAFAFA] p-5">
+                <button
+                  type="button"
+                  onClick={() =>
+                    navigate("/tuk/jadwal")
+                  }
+                  className="flex w-full items-center justify-between rounded-lg border border-[#071E3D]/10 bg-white px-4 py-3 text-left transition-all hover:border-[#CC6B27]/30 hover:bg-[#CC6B27]/5"
+                >
+                  <div>
+                    <p className="text-[11px] font-bold text-[#071E3D]">
+                      Kelola seluruh jadwal
+                    </p>
+
+                    <p className="mt-0.5 text-[10px] font-medium text-[#182D4A]/50">
+                      Buka halaman daftar jadwal TUK
+                    </p>
+                  </div>
+
+                  <ChevronRight
+                    size={16}
+                    className="text-[#CC6B27]"
+                  />
+                </button>
+              </div>
+            </section>
+          </div>
+
+          <section className="overflow-hidden rounded-xl border border-[#071E3D]/10 bg-white shadow-sm">
+            <div className="border-b-4 border-[#CC6B27] bg-[#071E3D] px-5 py-4 md:px-6">
+              <h2 className="flex items-center gap-2 text-[14px] font-bold uppercase tracking-wider text-white">
+                <Building2
+                  size={18}
+                  className="text-[#CC6B27]"
+                />
+                Informasi Operasional TUK
+              </h2>
             </div>
-            <div className="grid grid-cols-1 gap-3 p-5 md:grid-cols-2 md:p-6">
+
+            <div className="grid grid-cols-1 gap-3 p-5 md:grid-cols-3 md:p-6">
               <InfoCard
-                icon={<ShieldCheck size={20} />}
-                label="Koneksi Server"
-                value="Sistem Berjalan Normal"
+                icon={<Users size={19} />}
+                label="Total Asesi"
+                value={`${stats.totalAsesi} peserta`}
               />
+
               <InfoCard
-                icon={<Server size={20} />}
-                label="Maintenance Terjadwal"
-                value="Tidak ada jadwal maintenance"
+                icon={<Wifi size={19} />}
+                label="Jadwal Online"
+                value={`${jadwal.filter(
+                  (item) =>
+                    item?.pelaksanaan_uji ===
+                    "online"
+                ).length} jadwal`}
+              />
+
+              <InfoCard
+                icon={<MapPin size={19} />}
+                label="Jadwal Offline"
+                value={`${jadwal.filter(
+                  (item) =>
+                    item?.pelaksanaan_uji ===
+                    "offline"
+                ).length} jadwal`}
               />
             </div>
           </section>
-          
         </div>
       </main>
     </div>
   );
 };
 
-/* --- SUB COMPONENTS --- */
-
-const MiniStat = ({ icon, label, value, tone = "orange" }) => {
+const StatCard = ({
+  icon,
+  label,
+  value,
+  tone = "orange",
+}) => {
   const tones = {
-    orange: "bg-[#CC6B27]/10 text-[#CC6B27]",
-    green: "bg-emerald-50 text-emerald-600",
-    blue: "bg-blue-50 text-blue-600",
-    gray: "bg-slate-100 text-slate-500",
+    orange:
+      "bg-[#CC6B27]/10 text-[#CC6B27]",
+    navy:
+      "bg-[#071E3D]/10 text-[#071E3D]",
+    blue:
+      "bg-blue-50 text-blue-600",
+    green:
+      "bg-green-50 text-green-600",
   };
-  
+
   return (
-    <div className="flex items-center gap-4 rounded-xl border border-[#071E3D]/10 bg-white p-5 shadow-sm">
-      <div className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-lg ${tones[tone] || tones.orange}`}>
+    <div className="flex items-center gap-4 rounded-xl border border-[#071E3D]/10 bg-white p-5 shadow-sm transition-all hover:border-[#CC6B27]/30 hover:shadow-md">
+      <div
+        className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-lg ${
+          tones[tone] || tones.orange
+        }`}
+      >
         {icon}
       </div>
+
       <div className="min-w-0">
         <p className="text-[10px] font-bold uppercase tracking-widest text-[#182D4A]/60">
           {label}
         </p>
-        <p className="mt-1 truncate text-[19px] font-black text-[#071E3D]">
+
+        <p className="mt-1 text-[21px] font-black leading-none text-[#071E3D]">
           {value}
         </p>
       </div>
@@ -295,70 +570,111 @@ const MiniStat = ({ icon, label, value, tone = "orange" }) => {
   );
 };
 
-const MenuCard = ({ icon, title, desc, tone = "orange", onClick }) => {
-  const toneClass = tone === "blue" ? "bg-blue-50 text-blue-600" : "bg-[#CC6B27]/10 text-[#CC6B27]";
+const StatusSummary = ({
+  icon,
+  label,
+  value,
+  tone,
+}) => {
+  const tones = {
+    green:
+      "bg-green-50 text-green-600 border-green-200",
+    orange:
+      "bg-orange-50 text-[#CC6B27] border-orange-200",
+    blue:
+      "bg-blue-50 text-blue-600 border-blue-200",
+    gray:
+      "bg-slate-50 text-slate-500 border-slate-200",
+  };
+
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="group w-full rounded-lg border border-[#071E3D]/10 bg-[#FAFAFA] p-4 text-left transition-all hover:border-[#CC6B27]/40 hover:bg-[#CC6B27]/5"
+    <div
+      className={`flex items-center justify-between gap-3 rounded-xl border px-4 py-3 ${
+        tones[tone] || tones.gray
+      }`}
     >
-      <div className="flex items-start justify-between gap-3">
-        <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${toneClass}`}>
+      <div className="flex min-w-0 items-center gap-3">
+        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white/80">
           {icon}
         </div>
-        <ChevronRight
-          size={16}
-          className="mt-1 text-[#071E3D]/25 transition-transform group-hover:translate-x-1 group-hover:text-[#CC6B27]"
-        />
-      </div>
-      <h3 className="mt-3 text-[13px] font-bold text-[#071E3D]">
-        {title}
-      </h3>
-      <p className="mt-1.5 min-h-[42px] text-[11px] font-medium leading-relaxed text-[#182D4A]/65">
-        {desc}
-      </p>
-      <div className="mt-3 flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-[#CC6B27]">
-        Buka Menu
-        <ChevronRight size={13} />
-      </div>
-    </button>
-  );
-};
 
-const AnnouncementCard = ({ item }) => {
-  return (
-    <div className="group w-full rounded-lg border border-[#071E3D]/10 bg-[#FAFAFA] p-4 text-left transition-all hover:border-[#CC6B27]/40 hover:bg-[#CC6B27]/5">
-      <div className="flex items-center justify-between gap-3">
-        <span className="rounded-lg bg-[#CC6B27]/10 px-2.5 py-1 text-[9px] font-bold uppercase tracking-wider text-[#CC6B27]">
-          {item.date}
-        </span>
+        <p className="truncate text-[11px] font-bold">
+          {label}
+        </p>
       </div>
-      <h3 className="mt-2 text-[13px] font-bold leading-snug text-[#071E3D]">
-        {item.title}
-      </h3>
-      <p className="mt-1.5 text-[11px] font-medium leading-relaxed text-[#182D4A]/60 line-clamp-2">
-        {item.desc}
-      </p>
+
+      <span className="text-[18px] font-black">
+        {value}
+      </span>
     </div>
   );
 };
 
-const InfoCard = ({ icon, label, value }) => {
+const InfoCard = ({
+  icon,
+  label,
+  value,
+}) => {
   return (
-    <div className="flex items-center gap-4 rounded-lg border border-[#071E3D]/10 bg-[#FAFAFA] p-4">
+    <div className="flex items-center gap-3 rounded-xl border border-[#071E3D]/10 bg-[#FAFAFA] p-4">
       <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#CC6B27]/10 text-[#CC6B27]">
         {icon}
       </div>
+
       <div className="min-w-0">
-        <p className="text-[10px] font-bold uppercase tracking-widest text-[#182D4A]/60">
+        <p className="text-[10px] font-bold uppercase tracking-wider text-[#182D4A]/50">
           {label}
         </p>
-        <p className="mt-1 truncate text-[13px] font-bold text-[#071E3D]">
+
+        <p className="mt-1 truncate text-[13px] font-black text-[#071E3D]">
           {value}
         </p>
       </div>
     </div>
+  );
+};
+
+const EmptyState = ({
+  icon,
+  title,
+  description,
+  actionLabel,
+  onAction,
+}) => {
+  return (
+    <div className="flex flex-col items-center justify-center px-5 py-12 text-center">
+      <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-[#CC6B27]/10 text-[#CC6B27]">
+        {icon}
+      </div>
+
+      <h3 className="text-[14px] font-bold text-[#071E3D]">
+        {title}
+      </h3>
+
+      <p className="mt-1 max-w-sm text-[11px] font-medium leading-relaxed text-[#182D4A]/55">
+        {description}
+      </p>
+
+      {actionLabel && onAction && (
+        <button
+          type="button"
+          onClick={onAction}
+          className="mt-4 inline-flex items-center gap-2 rounded-lg bg-[#CC6B27] px-4 py-2.5 text-[10px] font-bold text-white transition-colors hover:bg-[#A8561F]"
+        >
+          {actionLabel}
+          <ChevronRight size={14} />
+        </button>
+      )}
+    </div>
+  );
+};
+
+const ActivityIcon = () => {
+  return (
+    <span className="relative flex h-[18px] w-[18px] items-center justify-center">
+      <span className="absolute h-2 w-2 rounded-full bg-[#CC6B27]" />
+      <span className="absolute h-4 w-4 rounded-full border border-[#CC6B27]/50" />
+    </span>
   );
 };
 

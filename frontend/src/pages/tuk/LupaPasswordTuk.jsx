@@ -1,268 +1,501 @@
-// frontend/src/pages/tuk/LupaPasswordTuk.jsx
-import React, { useState } from "react";
-import axios from "axios";
+import React, { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import SidebarTUK from "../../components/sidebar/SidebarTuk";
+import TukNavbar from "../../components/navbar/TukNavbar";
 import {
+  BadgeCheck,
+  Building2,
   Eye,
   EyeOff,
-  Lock,
-  Key,
-  ShieldCheck,
-  CheckCircle,
   Loader2,
+  LockKeyhole,
+  RefreshCcw,
   Save,
-  Sparkles,
+  ShieldCheck,
 } from "lucide-react";
-import SidebarTuk from "../../components/sidebar/SidebarTuk";
+import axios from "axios";
 import { notifikasi } from "../../components/ui/notifikasi";
 
-const API = import.meta.env.VITE_API_BASE || import.meta.env.VITE_API_URL || "http://localhost:3000/api";
+const API =
+  import.meta.env.VITE_API_BASE ||
+  import.meta.env.VITE_API_URL ||
+  "http://localhost:3000/api";
 
-const LupaPasswordTuk = () => {
+const initialForm = {
+  old_password: "",
+  new_password: "",
+  confirm_password: "",
+};
+
+const initialVisibility = {
+  old_password: false,
+  new_password: false,
+  confirm_password: false,
+};
+
+export default function LupaPasswordTuk() {
   const navigate = useNavigate();
-  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
-  const [form, setForm] = useState({
-    old_password: "",
-    new_password: "",
-    confirm_password: "",
-  });
-  const [show, setShow] = useState({
-    old: false,
-    new: false,
-    confirm: false,
-  });
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [form, setForm] = useState(initialForm);
+  const [showPassword, setShowPassword] = useState(initialVisibility);
   const [loading, setLoading] = useState(false);
 
+  const displayName = getDisplayName();
+
+  const passwordStrength = useMemo(
+    () => getPasswordStrength(form.new_password),
+    [form.new_password]
+  );
+
+  const passwordMatch = Boolean(
+    form.confirm_password && form.new_password === form.confirm_password
+  );
+
   const handleChange = (e) => {
-    setForm({ ...form, [e.target.name]: e.target.value });
+    const { name, value } = e.target;
+    setForm((prev) => ({ ...prev, [name]: value }));
   };
 
-  const togglePw = (f) => {
-    setShow({ ...show, [f]: !show[f] });
+  const toggleShowPassword = (field) => {
+    setShowPassword((prev) => ({
+      ...prev,
+      [field]: !prev[field],
+    }));
+  };
+
+  const resetForm = () => {
+    setForm(initialForm);
+    setShowPassword(initialVisibility);
+  };
+
+  const handleLogout = () => {
+    localStorage.clear();
+    navigate("/login", { replace: true });
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    const { old_password, new_password, confirm_password } = form;
 
-    if (!old_password || !new_password || !confirm_password) {
-      return notifikasi.peringatan("Perhatian", "Semua field wajib diisi!");
-    }
-    if (new_password.length < 6) {
-      return notifikasi.peringatan("Perhatian", "Password baru minimal 6 karakter!");
-    }
-    if (new_password !== confirm_password) {
-      return notifikasi.peringatan("Perhatian", "Konfirmasi password tidak cocok!");
+    if (!form.old_password) {
+      await notifikasi.peringatan("Peringatan", "Password lama wajib diisi.");
+      return;
     }
 
-    setLoading(true);
+    if (!form.new_password) {
+      await notifikasi.peringatan("Peringatan", "Password baru wajib diisi.");
+      return;
+    }
+
+    if (form.new_password.length < 6) {
+      await notifikasi.peringatan(
+        "Peringatan",
+        "Password baru minimal 6 karakter."
+      );
+      return;
+    }
+
+    if (!form.confirm_password) {
+      await notifikasi.peringatan(
+        "Peringatan",
+        "Konfirmasi password wajib diisi."
+      );
+      return;
+    }
+
+    if (form.new_password !== form.confirm_password) {
+      await notifikasi.peringatan(
+        "Peringatan",
+        "Konfirmasi password tidak sama dengan password baru."
+      );
+      return;
+    }
+
+    const token = localStorage.getItem("token");
+
+    if (!token) {
+      await notifikasi.gagal(
+        "Sesi Berakhir",
+        "Token tidak ditemukan. Silakan login kembali."
+      );
+      navigate("/login", { replace: true });
+      return;
+    }
+
     try {
-      const token = localStorage.getItem("token");
+      setLoading(true);
+
       await axios.post(
         `${API}/tuk/ubah-password`,
-        { old_password, new_password },
-        { headers: { Authorization: `Bearer ${token}` } }
+        {
+          old_password: form.old_password,
+          new_password: form.new_password,
+        },
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
       );
-      
-      notifikasi.sukses("Berhasil", "Password TUK berhasil diperbarui!");
-      setForm({
-        old_password: "",
-        new_password: "",
-        confirm_password: "",
-      });
+
+      resetForm();
+      await notifikasi.sukses(
+        "Berhasil",
+        "Password TUK berhasil diperbarui. Gunakan password baru saat login berikutnya."
+      );
     } catch (err) {
-      console.error(err);
-      notifikasi.gagal(
-        "Gagal Menyimpan",
-        err.response?.data?.message || "Gagal mengubah password. Pastikan password lama benar."
+      console.error("Gagal mengubah password TUK:", err);
+
+      if (err.response?.status === 401) {
+        await notifikasi.gagal(
+          "Sesi Berakhir",
+          "Sesi login Anda telah berakhir. Silakan login kembali."
+        );
+        localStorage.clear();
+        navigate("/login", { replace: true });
+        return;
+      }
+
+      await notifikasi.gagal(
+        "Gagal Mengubah Password",
+        err.response?.data?.message ||
+          err.response?.data?.error ||
+          "Gagal mengubah password. Pastikan password lama yang Anda masukkan benar."
       );
     } finally {
       setLoading(false);
     }
   };
 
-  const inputFields = [
-    {
-      label: "Password Lama",
-      name: "old_password",
-      keyShow: "old",
-      icon: Key,
-      placeholder: "Masukkan password lama",
-    },
-    {
-      label: "Password Baru",
-      name: "new_password",
-      keyShow: "new",
-      icon: Lock,
-      placeholder: "Masukkan password baru",
-      hint: "Gunakan minimal 6 karakter untuk keamanan akun.",
-    },
-    {
-      label: "Konfirmasi Password",
-      name: "confirm_password",
-      keyShow: "confirm",
-      icon: Lock,
-      placeholder: "Ulangi password baru",
-    },
-  ];
-
   return (
-    <div className="min-h-screen bg-[#FAFAFA] flex">
-      <SidebarTuk
-        isOpen={isSidebarOpen}
-        setIsOpen={setIsSidebarOpen}
-        onLogout={() => {
-          localStorage.clear();
-          navigate("/login");
-        }}
+    <div className="flex min-h-screen bg-[#FAFAFA]">
+      <SidebarTUK
+        isOpen={sidebarOpen}
+        setIsOpen={setSidebarOpen}
+        onLogout={handleLogout}
+        handleLogout={handleLogout}
       />
 
-      <main className="flex-1 overflow-x-hidden p-4 md:p-6 lg:p-8">
-        <div className="mx-auto w-full max-w-[1500px] space-y-5">
-          
-          {/* Header Dashboard */}
-          <section className="overflow-hidden rounded-xl border border-[#071E3D]/10 bg-white shadow-sm">
-            <div className="border-b border-[#071E3D]/10 px-5 py-5 md:px-6">
-              <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-                <div>
-                  <h1 className="text-[24px] font-black text-[#071E3D] md:text-[28px]">
-                    Keamanan Akun
-                  </h1>
-                  <p className="mt-1 text-[13px] font-medium text-[#182D4A]/70">
-                    Perbarui password akun secara berkala untuk menjaga akses dashboard TUK tetap aman.
-                  </p>
-                </div>
-                
-                <div className="rounded-xl bg-[#071E3D] px-5 py-3 text-white flex items-center gap-3 shrink-0">
-                  <div className="w-10 h-10 rounded-lg bg-white/10 text-[#CC6B27] flex items-center justify-center">
-                    <Sparkles size={20} />
-                  </div>
-                  <div>
-                    <p className="text-[10px] text-white/50 font-bold uppercase tracking-widest">
-                      Status Keamanan
-                    </p>
-                    <p className="text-[12px] font-bold mt-0.5">
-                      Password Terenkripsi
-                    </p>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </section>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <TukNavbar description="Perbarui sandi akun Tempat Uji Kompetensi Anda untuk menjaga keamanan akses." />
 
-          <div className="grid grid-cols-1 xl:grid-cols-[1fr_380px] items-start gap-5">
-            
-            {/* Form Ubah Password */}
-            <section className="overflow-hidden rounded-xl border border-[#071E3D]/10 bg-white shadow-sm">
-              <div className="border-b-4 border-[#CC6B27] bg-[#071E3D] px-5 py-3.5 md:px-6">
-                <h2 className="flex items-center gap-2 text-[13px] font-bold uppercase tracking-wider text-white">
-                  <Lock size={17} className="text-[#CC6B27]" />
-                  Form Ubah Password
-                </h2>
-              </div>
-              
-              <div className="border-b border-[#071E3D]/10 bg-white px-5 py-3 md:px-6">
-                <p className="text-[12px] font-medium text-[#182D4A]/60">
-                  Isi password lama dan tentukan password baru Anda di bawah ini.
-                </p>
-              </div>
-
-              <form onSubmit={handleSubmit}>
-                <div className="space-y-5 p-5 md:p-6">
-                  {inputFields.map(({ label, name, keyShow, icon: Icon, hint, placeholder }) => (
-                    <div key={name}>
-                      <label className="mb-1.5 block text-[12px] font-bold text-[#071E3D]">
-                        {label} <span className="ml-1 text-red-500">*</span>
-                      </label>
-                      <div className="relative group">
-                        <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
-                          <Icon size={16} className="text-[#182D4A]/40 group-focus-within:text-[#CC6B27] transition-colors" />
-                        </div>
-                        <input
-                          type={show[keyShow] ? "text" : "password"}
-                          name={name}
-                          value={form[name]}
-                          onChange={handleChange}
-                          placeholder={placeholder}
-                          className="w-full rounded-lg border border-[#071E3D]/20 bg-[#FAFAFA] p-2.5 pl-10 pr-10 text-[13px] font-medium text-[#071E3D] outline-none transition-all placeholder:text-[#182D4A]/40 focus:border-[#CC6B27] focus:bg-white focus:ring-2 focus:ring-[#CC6B27]/10"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => togglePw(keyShow)}
-                          className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-[#182D4A]/40 hover:text-[#CC6B27] transition-colors"
-                        >
-                          {show[keyShow] ? <EyeOff size={16} /> : <Eye size={16} />}
-                        </button>
-                      </div>
-                      {hint && (
-                        <p className="mt-1.5 text-[11px] font-medium text-[#182D4A]/60">
-                          {hint}
-                        </p>
-                      )}
+        <main className="flex-1 overflow-x-hidden px-4 pb-8 pt-4 md:px-6 lg:px-8">
+          <div className="mx-auto w-full max-w-[1500px]">
+            <section className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1.2fr)_minmax(340px,0.8fr)]">
+              <form
+                id="form-ubah-password-tuk"
+                onSubmit={handleSubmit}
+                className="overflow-hidden rounded-xl border border-[#071E3D]/10 bg-white shadow-sm"
+              >
+                <div className="border-b-4 border-[#CC6B27] bg-[#071E3D] px-5 py-4 md:px-6">
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                      <h2 className="flex items-center gap-2 text-[16px] font-bold text-white">
+                        <LockKeyhole size={18} className="text-[#CC6B27]" />
+                        Form Ubah Password
+                      </h2>
+                      <p className="mt-1 text-[12px] font-medium text-white/70">
+                        Masukkan password lama dan password baru untuk memperbarui keamanan akun TUK.
+                      </p>
                     </div>
-                  ))}
+
+                    <button
+                      type="button"
+                      onClick={resetForm}
+                      disabled={loading}
+                      className="shrink-0 rounded-lg border border-white/20 bg-white/10 px-4 py-2.5 text-[12px] font-bold text-white transition-all hover:border-white hover:bg-white hover:text-[#071E3D] disabled:cursor-not-allowed disabled:border-white/10 disabled:bg-white/5 disabled:text-white/40"
+                    >
+                      <span className="flex items-center justify-center gap-2">
+                        <RefreshCcw size={15} />
+                        Reset
+                      </span>
+                    </button>
+                  </div>
                 </div>
 
-                <div className="flex flex-col gap-3 border-t border-[#071E3D]/10 bg-[#FAFAFA] px-5 py-4 sm:flex-row sm:items-center sm:justify-between md:px-6">
+                <div className="grid grid-cols-1 gap-5 p-5 sm:grid-cols-2 md:p-6">
+                  <PasswordInput
+                    label="Password Lama"
+                    name="old_password"
+                    value={form.old_password}
+                    show={showPassword.old_password}
+                    onChange={handleChange}
+                    onToggle={() => toggleShowPassword("old_password")}
+                    placeholder="Masukkan password lama"
+                    disabled={loading}
+                  />
+
+                  <PasswordInput
+                    label="Password Baru"
+                    name="new_password"
+                    value={form.new_password}
+                    show={showPassword.new_password}
+                    onChange={handleChange}
+                    onToggle={() => toggleShowPassword("new_password")}
+                    placeholder="Masukkan password baru"
+                    disabled={loading}
+                  />
+
+                  <PasswordStrength strength={passwordStrength} />
+
+                  <PasswordInput
+                    label="Konfirmasi Password Baru"
+                    name="confirm_password"
+                    value={form.confirm_password}
+                    show={showPassword.confirm_password}
+                    onChange={handleChange}
+                    onToggle={() => toggleShowPassword("confirm_password")}
+                    placeholder="Ulangi password baru"
+                    disabled={loading}
+                  />
+
+                  {form.confirm_password && (
+                    <div
+                      className={`flex items-center gap-3 rounded-lg border px-4 py-3 text-[12px] font-semibold sm:col-span-2 ${
+                        passwordMatch
+                          ? "border-green-200 bg-green-50 text-green-700"
+                          : "border-red-200 bg-red-50 text-red-600"
+                      }`}
+                    >
+                      {passwordMatch ? (
+                        <BadgeCheck size={17} className="shrink-0" />
+                      ) : (
+                        <ShieldCheck size={17} className="shrink-0" />
+                      )}
+                      <span>
+                        {passwordMatch
+                          ? "Konfirmasi password sudah sesuai"
+                          : "Konfirmasi password belum sama"}
+                      </span>
+                    </div>
+                  )}
+                </div>
+
+                <div className="flex flex-col gap-3 border-t border-[#071E3D]/10 bg-[#FAFAFA] p-5 sm:flex-row sm:items-center sm:justify-between md:p-6">
                   <div>
                     <p className="text-[10px] font-bold uppercase tracking-wider text-[#182D4A]/50">
-                      Simpan Perubahan
+                      Keamanan Akun
                     </p>
                     <p className="mt-1 text-[12px] font-medium leading-relaxed text-[#182D4A]/60">
-                      Pastikan password baru Anda catat dengan aman.
+                      Pastikan password baru sudah benar sebelum menyimpan perubahan.
                     </p>
                   </div>
+
                   <button
                     type="submit"
                     disabled={loading}
-                    className="rounded-lg bg-[#CC6B27] px-5 py-2.5 text-[12px] font-bold text-white shadow-sm transition-all hover:bg-[#A8561F] disabled:cursor-not-allowed disabled:bg-slate-300 flex items-center justify-center gap-2"
+                    className="shrink-0 rounded-lg bg-[#CC6B27] px-5 py-2.5 text-[12px] font-bold text-white shadow-sm transition-all hover:bg-[#A8561F] disabled:cursor-not-allowed disabled:bg-slate-300"
                   >
-                    {loading ? <Loader2 size={15} className="animate-spin" /> : <Save size={15} />}
-                    Simpan Password
+                    <span className="flex items-center justify-center gap-2">
+                      {loading ? (
+                        <Loader2 size={15} className="animate-spin" />
+                      ) : (
+                        <Save size={15} />
+                      )}
+                      {loading ? "Menyimpan..." : "Simpan Password"}
+                    </span>
                   </button>
                 </div>
               </form>
+
+              <aside className="flex flex-col gap-5">
+                <section className="overflow-hidden rounded-xl border border-[#071E3D]/10 bg-white shadow-sm">
+                  <div className="border-b-4 border-[#CC6B27] bg-[#071E3D] px-5 py-3.5">
+                    <h2 className="flex items-center gap-2 text-[12px] font-bold uppercase tracking-wider text-white">
+                      <ShieldCheck size={17} className="text-[#CC6B27]" />
+                      Tips Keamanan
+                    </h2>
+                  </div>
+
+                  <div className="space-y-4 p-5">
+                    <SecurityTip text="Gunakan minimal 6 karakter." />
+                    <SecurityTip text="Gunakan kombinasi huruf besar, huruf kecil, angka, dan simbol." />
+                    <SecurityTip text="Hindari menggunakan nama TUK atau informasi pribadi sebagai password." />
+                    <SecurityTip text="Jangan membagikan password kepada pihak lain." />
+                  </div>
+                </section>
+
+                <section className="rounded-xl border border-[#071E3D]/10 bg-white p-5 shadow-sm">
+                  <div className="flex items-center gap-3">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#CC6B27]/10 text-[#CC6B27]">
+                      <Building2 size={18} />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-[#182D4A]/50">
+                        Akun TUK
+                      </p>
+                      <p className="mt-1 truncate text-[13px] font-bold text-[#071E3D]">
+                        {displayName}
+                      </p>
+                    </div>
+                  </div>
+                  <p className="mt-3 text-[11px] font-medium leading-relaxed text-[#182D4A]/60">
+                    Setelah perubahan berhasil, gunakan password baru saat login berikutnya.
+                  </p>
+                </section>
+              </aside>
             </section>
+          </div>
+        </main>
+      </div>
+    </div>
+  );
+}
 
-            {/* Panel Informasi */}
-            <aside className="flex flex-col overflow-hidden rounded-xl border border-[#071E3D]/10 bg-white shadow-sm sticky top-6">
-              <div className="border-b-4 border-[#CC6B27] bg-[#071E3D] px-5 py-3.5">
-                <h2 className="flex items-center gap-2 text-[13px] font-bold uppercase tracking-wider text-white">
-                  <ShieldCheck size={17} className="text-[#CC6B27]" />
-                  Tips Keamanan
-                </h2>
-              </div>
-              <div className="flex flex-1 flex-col p-5">
-                <p className="text-[12px] leading-relaxed font-medium text-[#182D4A]/70 mb-5">
-                  Gunakan kombinasi password yang sulit ditebak dan jangan
-                  membagikan akses akun TUK Anda kepada pihak lain.
-                </p>
-                
-                <div className="space-y-3">
-                  <SecurityTip text="Minimal menggunakan 6 karakter." />
-                  <SecurityTip text="Gunakan kombinasi huruf kapital dan angka." />
-                  <SecurityTip text="Hindari menggunakan nama instansi sebagai password." />
-                  <SecurityTip text="Ubah secara rutin setiap 3 atau 6 bulan." />
-                </div>
-              </div>
-            </aside>
+function PasswordInput({
+  label,
+  name,
+  value,
+  show,
+  onChange,
+  onToggle,
+  placeholder,
+  disabled = false,
+}) {
+  return (
+    <div>
+      <label
+        htmlFor={name}
+        className="mb-2 block text-[10px] font-bold uppercase tracking-wider text-[#182D4A]/60"
+      >
+        {label}
+      </label>
 
+      <div className="relative">
+        <input
+          id={name}
+          type={show ? "text" : "password"}
+          name={name}
+          value={value}
+          onChange={onChange}
+          placeholder={placeholder}
+          autoComplete={name === "old_password" ? "current-password" : "new-password"}
+          disabled={disabled}
+          className="w-full rounded-lg border border-[#071E3D]/20 bg-[#FAFAFA] px-3.5 py-3 pr-12 text-[13px] font-medium text-[#071E3D] outline-none transition-all placeholder:text-[#182D4A]/40 focus:border-[#CC6B27] focus:bg-white focus:ring-2 focus:ring-[#CC6B27]/10 disabled:cursor-not-allowed disabled:opacity-60"
+        />
+
+        <button
+          type="button"
+          onClick={onToggle}
+          disabled={disabled}
+          aria-label={show ? `Sembunyikan ${label}` : `Tampilkan ${label}`}
+          className="absolute right-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-[#182D4A]/50 transition-all hover:bg-[#CC6B27]/10 hover:text-[#CC6B27] disabled:cursor-not-allowed"
+        >
+          {show ? <EyeOff size={17} /> : <Eye size={17} />}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function PasswordStrength({ strength }) {
+  return (
+    <div className="min-w-0">
+      <p className="mb-2 block text-[10px] font-bold uppercase tracking-wider text-[#182D4A]/60">
+        Kekuatan Password
+      </p>
+
+      <div className="flex h-[46px] items-center rounded-lg border border-[#071E3D]/20 bg-[#FAFAFA] px-3.5 py-2.5">
+        <div className="min-w-0 flex-1">
+          <div className="mb-1 flex items-center justify-between gap-2">
+            <span className="truncate text-[11px] font-bold text-[#071E3D]">
+              {strength.label}
+            </span>
+            <span className="shrink-0 text-[10px] font-bold text-[#182D4A]/60">
+              {strength.score}/4
+            </span>
+          </div>
+
+          <div className="h-1.5 overflow-hidden rounded-full bg-white">
+            <div
+              className={`h-full rounded-full transition-all ${strength.colorClass}`}
+              style={{ width: `${strength.percent}%` }}
+            />
           </div>
         </div>
-      </main>
-    </div>
-  );
-};
-
-const SecurityTip = ({ text }) => {
-  return (
-    <div className="flex items-start gap-3 rounded-lg border border-[#071E3D]/10 bg-[#FAFAFA] p-3.5">
-      <div className="mt-0.5 rounded-md bg-[#CC6B27]/10 text-[#CC6B27] p-1 shrink-0">
-        <CheckCircle size={14} />
       </div>
-      <p className="text-[12px] font-bold leading-snug text-[#071E3D]">{text}</p>
     </div>
   );
-};
+}
 
-export default LupaPasswordTuk;
+function SecurityTip({ text }) {
+  return (
+    <div className="flex items-start gap-3">
+      <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#CC6B27]/10 text-[#CC6B27]">
+        <BadgeCheck size={15} />
+      </div>
+      <p className="text-[12px] font-medium leading-relaxed text-[#182D4A]/70">
+        {text}
+      </p>
+    </div>
+  );
+}
+
+function getPasswordStrength(password) {
+  let score = 0;
+
+  if (password.length >= 6) score += 1;
+  if (/[A-Z]/.test(password)) score += 1;
+  if (/[0-9]/.test(password)) score += 1;
+  if (/[^A-Za-z0-9]/.test(password)) score += 1;
+
+  if (!password) {
+    return {
+      score: 0,
+      label: "Belum Diisi",
+      percent: 0,
+      colorClass: "bg-slate-300",
+    };
+  }
+
+  if (score <= 1) {
+    return {
+      score,
+      label: "Lemah",
+      percent: 25,
+      colorClass: "bg-red-500",
+    };
+  }
+
+  if (score === 2) {
+    return {
+      score,
+      label: "Cukup",
+      percent: 50,
+      colorClass: "bg-yellow-500",
+    };
+  }
+
+  if (score === 3) {
+    return {
+      score,
+      label: "Baik",
+      percent: 75,
+      colorClass: "bg-blue-500",
+    };
+  }
+
+  return {
+    score,
+    label: "Kuat",
+    percent: 100,
+    colorClass: "bg-green-500",
+  };
+}
+
+function getDisplayName() {
+  try {
+    const storedUser = localStorage.getItem("user");
+    const user = storedUser ? JSON.parse(storedUser) : null;
+
+    return (
+      user?.nama_tuk ||
+      user?.nama_lengkap ||
+      user?.nama ||
+      user?.name ||
+      user?.username ||
+      "TUK"
+    );
+  } catch {
+    return "TUK";
+  }
+}

@@ -1,17 +1,15 @@
 import React, { useState, useEffect } from "react";
 import axios from "axios";
 import SidebarTUK from "../../components/sidebar/SidebarTuk";
+import TukNavbar from "../../components/navbar/TukNavbar";
 import {
-  BadgeCheck,
   FileText,
   Loader2,
   MapPin,
   Phone,
   RefreshCcw,
   Save,
-  ShieldCheck,
   User,
-  Building,
 } from "lucide-react";
 import { notifikasi } from "../../components/ui/notifikasi";
 
@@ -527,10 +525,6 @@ export default function ProfileTUK() {
     window.location.href = "/login";
   };
 
-  const displayName =
-    formData.nama_tuk ||
-    formData.username ||
-    "TUK";
 
   return (
     <div className="min-h-screen bg-[#FAFAFA] flex">
@@ -540,79 +534,10 @@ export default function ProfileTUK() {
         onLogout={handleLogout}
       />
 
-      <main className="flex-1 overflow-x-hidden p-4 md:p-6 lg:p-8">
-        <div className="mx-auto w-full max-w-[1500px] space-y-5">
-          <section className="overflow-hidden rounded-xl border border-[#071E3D]/10 bg-white shadow-sm">
-            <div className="border-b border-[#071E3D]/10 px-5 py-5 md:px-6">
-              <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-                <div>
-                  <h1 className="text-[24px] font-black text-[#071E3D] md:text-[28px]">
-                    Data Profile {displayName}
-                  </h1>
+      <main className="min-w-0 flex-1 overflow-x-hidden">
+        <TukNavbar description="Kelola identitas, data pribadi PIC, alamat, dan kontak Tempat Uji Kompetensi Anda." />
 
-                  <p className="mt-1 text-[13px] font-medium text-[#182D4A]/70">
-                    Kelola identitas, data pribadi PIC, alamat, dan kontak Tempat Uji Kompetensi.
-                  </p>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => fetchProfile(true)}
-                  disabled={loading}
-                  className="rounded-lg border border-[#071E3D]/20 bg-white px-4 py-2.5 text-[12px] font-bold text-[#071E3D] shadow-sm transition-all hover:border-[#071E3D] hover:bg-[#071E3D] hover:text-white disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400"
-                >
-                  <span className="flex items-center justify-center gap-2">
-                    {loading ? (
-                      <Loader2
-                        size={15}
-                        className="animate-spin"
-                      />
-                    ) : (
-                      <RefreshCcw
-                        size={15}
-                      />
-                    )}
-
-                    Refresh
-                  </span>
-                </button>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 gap-4 p-5 md:grid-cols-3 md:p-6">
-              <ProfileStat
-                icon={<Building size={21} />}
-                label="Nama TUK"
-                value={displayName}
-              />
-
-              <ProfileStat
-                icon={<BadgeCheck size={21} />}
-                label="Status TUK"
-                value={(
-                  formData.status ||
-                  "Aktif"
-                ).toUpperCase()}
-                tone={
-                  formData.status ===
-                  "aktif"
-                    ? "green"
-                    : "orange"
-                }
-              />
-
-              <ProfileStat
-                icon={<ShieldCheck size={21} />}
-                label="Kode TUK"
-                value={
-                  formData.kode_tuk ||
-                  formData.username ||
-                  "Belum tersedia"
-                }
-                tone="blue"
-              />
-            </div>
-          </section>
+        <div className="mx-auto w-full max-w-[1500px] space-y-5 px-4 pb-8 pt-4 md:px-6 lg:px-8">
 
           <form
             onSubmit={
@@ -1089,54 +1014,6 @@ export default function ProfileTUK() {
           </form>
         </div>
       </main>
-    </div>
-  );
-}
-
-function ProfileStat({
-  icon,
-  label,
-  value,
-  tone = "orange",
-}) {
-  const tones = {
-    orange: {
-      icon: "bg-[#CC6B27]/10 text-[#CC6B27]",
-      value: "text-[#071E3D]",
-    },
-    green: {
-      icon: "bg-emerald-50 text-emerald-600",
-      value: "text-emerald-600",
-    },
-    blue: {
-      icon: "bg-blue-50 text-blue-600",
-      value: "text-[#071E3D]",
-    },
-  };
-
-  const current =
-    tones[tone] ||
-    tones.orange;
-
-  return (
-    <div className="flex items-center gap-4 rounded-xl border border-[#071E3D]/10 bg-white p-4 shadow-sm">
-      <div
-        className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-lg ${current.icon}`}
-      >
-        {icon}
-      </div>
-
-      <div className="min-w-0">
-        <p className="text-[10px] font-bold uppercase tracking-widest text-[#182D4A]/60">
-          {label}
-        </p>
-
-        <p
-          className={`mt-1 truncate text-[15px] font-black ${current.value}`}
-        >
-          {value || "-"}
-        </p>
-      </div>
     </div>
   );
 }

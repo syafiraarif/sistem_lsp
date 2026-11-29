@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import SidebarAsesi from "../../components/sidebar/SidebarAsesi";
 import AsesiNavbar from "../../components/navbar/AsesiNavbar";
@@ -72,6 +72,8 @@ const HomeAsesi = () => {
   const [availableSchedules, setAvailableSchedules] = useState([]);
   const [paymentStatuses, setPaymentStatuses] = useState({});
   const [loading, setLoading] = useState(true);
+  const [summaryCardHeight, setSummaryCardHeight] = useState(0);
+  const summaryCardRef = useRef(null);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -163,6 +165,33 @@ const HomeAsesi = () => {
     };
   }, [navigate]);
 
+  useLayoutEffect(() => {
+    const summaryCard = summaryCardRef.current;
+    if (!summaryCard || loading) return undefined;
+
+    const updateSummaryHeight = () => {
+      const nextHeight = Math.ceil(summaryCard.getBoundingClientRect().height);
+      setSummaryCardHeight((currentHeight) =>
+        currentHeight === nextHeight ? currentHeight : nextHeight
+      );
+    };
+
+    updateSummaryHeight();
+
+    const resizeObserver =
+      typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver(updateSummaryHeight)
+        : null;
+
+    resizeObserver?.observe(summaryCard);
+    window.addEventListener("resize", updateSummaryHeight);
+
+    return () => {
+      resizeObserver?.disconnect();
+      window.removeEventListener("resize", updateSummaryHeight);
+    };
+  }, [loading]);
+
   const skemaCount = useMemo(
     () => new Set(jadwalList.map(getSkemaId).filter(Boolean).map(String)).size,
     [jadwalList]
@@ -202,11 +231,25 @@ const HomeAsesi = () => {
   const sortedSchedules = useMemo(() => {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
-    const sorted = [...jadwalList].sort((a, b) =>
-      getDateValue(a.jadwal?.tgl_awal) - getDateValue(b.jadwal?.tgl_awal)
-    );
-    const upcoming = sorted.filter((item) => getDateValue(item.jadwal?.tgl_awal) >= today.getTime());
-    return (upcoming.length > 0 ? upcoming : sorted.slice().reverse()).slice(0, 4);
+    const todayValue = today.getTime();
+
+    return [...jadwalList].sort((a, b) => {
+      const dateA = getDateValue(a.jadwal?.tgl_awal);
+      const dateB = getDateValue(b.jadwal?.tgl_awal);
+      const aHasDate = dateA !== Number.MAX_SAFE_INTEGER;
+      const bHasDate = dateB !== Number.MAX_SAFE_INTEGER;
+
+      if (aHasDate && !bHasDate) return -1;
+      if (!aHasDate && bHasDate) return 1;
+
+      const aUpcoming = dateA >= todayValue;
+      const bUpcoming = dateB >= todayValue;
+
+      if (aUpcoming && !bUpcoming) return -1;
+      if (!aUpcoming && bUpcoming) return 1;
+      if (aUpcoming && bUpcoming) return dateA - dateB;
+      return dateB - dateA;
+    });
   }, [jadwalList]);
 
   const statCards = [
@@ -246,7 +289,6 @@ const HomeAsesi = () => {
 
   const maxStatusCount = Math.max(1, ...assessmentStatus.map((item) => item.value));
 
-  // Navigasi card jadwal berdasarkan status pembayaran per pendaftaran.
   const handleScheduleNavigation = (item) => {
     const paymentStatus = String(
       paymentStatuses[String(item?.id_peserta)] || ""
@@ -281,84 +323,98 @@ const HomeAsesi = () => {
       <main className="min-w-0 flex-1 overflow-x-hidden">
         <AsesiNavbar profile={profile} fetchProfile={false} />
         <div className="mx-auto flex w-full max-w-[1600px] flex-col gap-6 px-4 pb-8 pt-4 md:px-6 lg:px-8">
-          {/* KARTU STATISTIK */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
             {statCards.map((card) => (
               <StatCard key={card.label} {...card} />
             ))}
           </div>
 
-          {/* PANEL DATA UTAMA */}
-          <div className="grid min-w-0 grid-cols-1 gap-6 xl:grid-cols-2">
-            <section className="min-w-0 overflow-hidden rounded-xl border border-[#071E3D]/10 bg-white shadow-sm">
+          <div className="grid min-w-0 grid-cols-1 items-stretch gap-6 xl:grid-cols-2">
+            <section
+              className="flex min-h-0 min-w-0 flex-col overflow-hidden rounded-xl border border-[#071E3D]/10 bg-white shadow-sm"
+              style={summaryCardHeight ? { height: `${summaryCardHeight}px` } : undefined}
+            >
               <PanelHeader icon={<CalendarCheck size={18} />} title="Jadwal Sertifikasi Saya" />
-              <div className="space-y-3 p-5 md:p-6">
+              <div className="flex min-h-0 flex-1 flex-col p-5 md:p-6">
                 {sortedSchedules.length === 0 ? (
-                  <EmptyState
-                    icon={<CalendarDays size={28} />}
-                    title="Belum Ada Jadwal Sertifikasi"
-                    description="Pilih skema dan jadwal sertifikasi terlebih dahulu untuk melihat informasi pelaksanaan di sini."
-                    actionLabel="Cari Skema Sertifikasi"
-                    onAction={() => navigate("/asesi/jadwal")}
-                  />
+                  <div className="flex min-h-0 flex-1 items-center justify-center">
+                    <EmptyState
+                      icon={<CalendarDays size={28} />}
+                      title="Belum Ada Jadwal Sertifikasi"
+                      description="Pilih skema dan jadwal sertifikasi terlebih dahulu untuk melihat informasi pelaksanaan di sini."
+                      actionLabel="Cari Skema Sertifikasi"
+                      onAction={() => navigate("/asesi/jadwal")}
+                    />
+                  </div>
                 ) : (
                   <>
-                    {sortedSchedules.map((item) => {
-                      const jadwal = item.jadwal || {};
-                      const skemaId = getSkemaId(item);
-                      const paymentStatus = paymentStatuses[String(item.id_peserta)] || "belum diketahui";
-                      const assessmentStatusLabel = getStatusLabel(item.status_asesmen);
-
-                      return (
-                        <button
-                          key={item.id_peserta || `${jadwal.id_jadwal}-${skemaId}`}
-                          type="button"
-                          onClick={() => handleScheduleNavigation(item)}
-                          className="group w-full rounded-xl border border-[#071E3D]/10 bg-[#FAFAFA] p-4 text-left transition-colors hover:border-[#CC6B27]/30 hover:bg-[#CC6B27]/5"
-                        >
-                          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                            <div className="min-w-0 flex-1">
-                              <p className="truncate text-[13px] font-black text-[#071E3D]">
-                                {jadwal.nama_kegiatan || "Uji Kompetensi"}
-                              </p>
-                              <p className="mt-1 truncate text-[11px] font-semibold text-[#182D4A]/65">
-                                {getSkemaName(item)}
-                              </p>
-                              <div className="mt-3 flex flex-wrap items-center gap-2 text-[11px] font-medium text-[#182D4A]/70">
-                                <span className="inline-flex items-center gap-1.5 rounded-md border border-[#071E3D]/10 bg-white px-2.5 py-1.5">
-                                  <CalendarDays size={13} className="text-[#CC6B27]" />
-                                  {formatDate(jadwal.tgl_awal)}
-                                  {jadwal.tgl_akhir && ` - ${formatDate(jadwal.tgl_akhir)}`}
-                                </span>
-                                {jadwal.tuk?.nama_tuk && (
-                                  <span className="inline-flex items-center rounded-md border border-[#071E3D]/10 bg-white px-2.5 py-1.5">
-                                    {jadwal.tuk.nama_tuk}
-                                  </span>
-                                )}
-                              </div>
-                            </div>
-                            <ArrowRight size={17} className="mt-1 shrink-0 text-[#071E3D]/30 transition-transform group-hover:translate-x-1 group-hover:text-[#CC6B27]" />
-                          </div>
-                          <div className="mt-3 flex flex-wrap gap-2 border-t border-[#071E3D]/5 pt-3">
-                            <StatusBadge status={item.status_asesmen || "terdaftar"} label={assessmentStatusLabel} />
-                            <PaymentBadge status={paymentStatus} />
-                          </div>
-                        </button>
-                      );
-                    })}
-                    <button
-                      type="button"
-                      onClick={() => navigate("/asesi/jadwal-saya")}
-                      className="inline-flex items-center gap-2 pt-1 text-[12px] font-bold text-[#CC6B27] transition-colors hover:text-[#a8561f]"
+                    <div
+                      className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain pr-2"
+                      style={{ scrollbarWidth: "thin", scrollbarColor: "#CBD5E1 transparent" }}
+                      aria-label="Daftar seluruh jadwal sertifikasi"
                     >
-                      Lihat Semua Jadwal <ArrowRight size={14} />
-                    </button>
+                      {sortedSchedules.map((item) => {
+                        const jadwal = item.jadwal || {};
+                        const skemaId = getSkemaId(item);
+                        const paymentStatus = paymentStatuses[String(item.id_peserta)] || "belum diketahui";
+                        const assessmentStatusLabel = getStatusLabel(item.status_asesmen);
+
+                        return (
+                          <button
+                            key={item.id_peserta || `${jadwal.id_jadwal}-${skemaId}`}
+                            type="button"
+                            onClick={() => handleScheduleNavigation(item)}
+                            className="group w-full shrink-0 rounded-xl border border-[#071E3D]/10 bg-[#FAFAFA] p-4 text-left transition-colors hover:border-[#CC6B27]/30 hover:bg-[#CC6B27]/5"
+                          >
+                            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                              <div className="min-w-0 flex-1">
+                                <p className="truncate text-[13px] font-black text-[#071E3D]">
+                                  {jadwal.nama_kegiatan || "Uji Kompetensi"}
+                                </p>
+                                <p className="mt-1 truncate text-[11px] font-semibold text-[#182D4A]/65">
+                                  {getSkemaName(item)}
+                                </p>
+                                <div className="mt-3 flex flex-wrap items-center gap-2 text-[11px] font-medium text-[#182D4A]/70">
+                                  <span className="inline-flex items-center gap-1.5 rounded-md border border-[#071E3D]/10 bg-white px-2.5 py-1.5">
+                                    <CalendarDays size={13} className="text-[#CC6B27]" />
+                                    {formatDate(jadwal.tgl_awal)}
+                                    {jadwal.tgl_akhir && ` - ${formatDate(jadwal.tgl_akhir)}`}
+                                  </span>
+                                  {jadwal.tuk?.nama_tuk && (
+                                    <span className="inline-flex items-center rounded-md border border-[#071E3D]/10 bg-white px-2.5 py-1.5">
+                                      {jadwal.tuk.nama_tuk}
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                              <ArrowRight size={17} className="mt-1 shrink-0 text-[#071E3D]/30 transition-transform group-hover:translate-x-1 group-hover:text-[#CC6B27]" />
+                            </div>
+                            <div className="mt-3 flex flex-wrap gap-2 border-t border-[#071E3D]/5 pt-3">
+                              <StatusBadge status={item.status_asesmen || "terdaftar"} label={assessmentStatusLabel} />
+                              <PaymentBadge status={paymentStatus} />
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <div className="mt-3 shrink-0 border-t border-[#071E3D]/10 pt-3">
+                      <button
+                        type="button"
+                        onClick={() => navigate("/asesi/jadwal-saya")}
+                        className="inline-flex items-center gap-2 text-[12px] font-bold text-[#CC6B27] transition-colors hover:text-[#a8561f]"
+                      >
+                        Lihat Semua Jadwal <ArrowRight size={14} />
+                      </button>
+                    </div>
                   </>
                 )}
               </div>
             </section>
 
-            <section className="min-w-0 overflow-hidden rounded-xl border border-[#071E3D]/10 bg-white shadow-sm">
+            <section
+              ref={summaryCardRef}
+              className="flex min-w-0 flex-col self-start overflow-hidden rounded-xl border border-[#071E3D]/10 bg-white shadow-sm"
+            >
               <PanelHeader icon={<BarChart3 size={18} />} title="Ringkasan Perkembangan Asesmen" />
               <div className="flex flex-col gap-5 p-5 md:p-6">
                 <div>
