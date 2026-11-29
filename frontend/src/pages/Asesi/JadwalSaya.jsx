@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import SidebarAsesi from "../../components/sidebar/SidebarAsesi";
+import AsesiNavbar from "../../components/navbar/AsesiNavbar";
 import axios from "axios";
 import FRIA05AsesiWarning from "./FRIA05AsesiWarning";
 import { useNavigate } from "react-router-dom";
@@ -11,15 +12,14 @@ import {
   CalendarDays,
   CheckCircle,
   ChevronRight,
+  ChevronDown,
   CreditCard,
   FileText,
-  Filter,
   Inbox,
   Loader2,
   Lock,
   MapPin,
   MonitorCheck,
-  RefreshCcw,
   Search,
   ShieldCheck,
   Tag,
@@ -37,13 +37,13 @@ export default function JadwalSaya() {
   const [hasilAsesmenStatus, setHasilAsesmenStatus] = useState({});
   const [loading, setLoading] = useState(true);
   const [choosingId, setChoosingId] = useState(null);
-  const [refreshing, setRefreshing] = useState(false);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("semua");
   const [error, setError] = useState("");
   const [isOpen, setIsOpen] = useState(false);
   const [showFRIA05Warning, setShowFRIA05Warning] = useState(false);
   const [selectedFRIA05Item, setSelectedFRIA05Item] = useState(null);
+  const [expandedScheduleId, setExpandedScheduleId] = useState(null);
 
   const hasLoadedRef = useRef(false);
   const requestRunningRef = useRef(false);
@@ -212,8 +212,6 @@ export default function JadwalSaya() {
 
     if (showMainLoading) {
       setLoading(true);
-    } else {
-      setRefreshing(true);
     }
 
     setError("");
@@ -256,11 +254,37 @@ export default function JadwalSaya() {
           (item) => item.id_jadwal
         );
 
+      const selectedScheduleItems = selected.map((registration) => {
+        const raw = registration.raw || {};
+        const nestedSchedule = raw.jadwal || raw.Jadwal || {};
+        const availableSchedule = jadwalData.find(
+          (item) => Number(item.id_jadwal) === Number(registration.id_jadwal)
+        ) || {};
+
+        return {
+          ...availableSchedule,
+          ...raw,
+          ...nestedSchedule,
+          id_jadwal:
+            registration.id_jadwal ||
+            nestedSchedule.id_jadwal ||
+            availableSchedule.id_jadwal,
+          id_skema:
+            registration.id_skema ||
+            nestedSchedule.id_skema ||
+            raw.id_skema ||
+            availableSchedule.id_skema,
+          id_peserta: registration.id_peserta,
+          status_peserta: registration.status,
+        };
+      });
+
       setJadwal(jadwalData);
       setMyJadwal(selected);
+      setExpandedScheduleId(null);
 
       await Promise.all([
-        loadStatusPembayaran(jadwalData),
+        loadStatusPembayaran(selectedScheduleItems),
         loadStatusAPL01(selected),
         loadStatusAPL02(selected),
         loadStatusPresensi(selected),
@@ -275,7 +299,7 @@ export default function JadwalSaya() {
 
       if (err.response?.status === 429) {
         setError(
-          "Terlalu banyak request ke server. Tunggu beberapa saat lalu coba Refresh Jadwal."
+          "Terlalu banyak request ke server. Tunggu beberapa saat lalu coba kembali."
         );
       } else {
         setError(
@@ -286,7 +310,6 @@ export default function JadwalSaya() {
     } finally {
       requestRunningRef.current = false;
       setLoading(false);
-      setRefreshing(false);
     }
   };
 
@@ -984,9 +1007,6 @@ export default function JadwalSaya() {
     );
   };
 
-  const handleRefresh = async () => {
-    await loadData(false);
-  };
 
   const formatTanggal = (date) => {
     if (!date) {
@@ -1013,11 +1033,40 @@ export default function JadwalSaya() {
     );
   };
 
+  const selectedJadwalItems = useMemo(() => {
+    return myJadwal
+      .map((registration) => {
+        const raw = registration.raw || {};
+        const nestedSchedule = raw.jadwal || raw.Jadwal || {};
+        const availableSchedule = jadwal.find(
+          (item) => Number(item.id_jadwal) === Number(registration.id_jadwal)
+        ) || {};
+
+        return {
+          ...availableSchedule,
+          ...raw,
+          ...nestedSchedule,
+          id_jadwal:
+            registration.id_jadwal ||
+            nestedSchedule.id_jadwal ||
+            availableSchedule.id_jadwal,
+          id_skema:
+            registration.id_skema ||
+            nestedSchedule.id_skema ||
+            raw.id_skema ||
+            availableSchedule.id_skema,
+          id_peserta: registration.id_peserta,
+          status_peserta: registration.status,
+        };
+      })
+      .filter((item) => item.id_jadwal);
+  }, [myJadwal, jadwal]);
+
   const filteredJadwal = useMemo(() => {
     const keyword =
       search.trim().toLowerCase();
 
-    return jadwal.filter((item) => {
+    return selectedJadwalItems.filter((item) => {
       const skema =
         item.skema ||
         item.Skema ||
@@ -1057,21 +1106,15 @@ export default function JadwalSaya() {
 
       const matchFilter =
         filter === "semua" ||
-        (filter === "dipilih" &&
-          sudahDipilih) ||
-        (filter === "belum" &&
-          !sudahDipilih) ||
+        (filter === "belum_bayar" &&
+          statusBayar === "belum bayar") ||
         (filter === "validasi" &&
-          (statusBayar ===
-            "pending" ||
-            statusBayar ===
-              "menunggu_validasi")) ||
+          (statusBayar === "pending" ||
+            statusBayar === "menunggu_validasi")) ||
         (filter === "paid" &&
-          statusBayar ===
-            "paid") ||
+          statusBayar === "paid") ||
         (filter === "ditolak" &&
-          statusBayar ===
-            "ditolak");
+          statusBayar === "ditolak");
 
       return (
         matchSearch &&
@@ -1084,13 +1127,11 @@ export default function JadwalSaya() {
     pembayaran,
     search,
     filter,
+    selectedJadwalItems,
   ]);
 
-  const totalDipilih =
-    myJadwal.length;
-
   const totalPaid =
-    jadwal.filter(
+    selectedJadwalItems.filter(
       (item) =>
         getStatusPembayaran(
           item
@@ -1098,7 +1139,7 @@ export default function JadwalSaya() {
     ).length;
 
   const totalMenunggu =
-    jadwal.filter(
+    selectedJadwalItems.filter(
       (item) => {
         const status =
           getStatusPembayaran(
@@ -1114,96 +1155,49 @@ export default function JadwalSaya() {
     ).length;
 
   const totalTersedia =
-    jadwal.length;
+    selectedJadwalItems.length;
 
   if (loading) {
-    return <LoadingState />;
+    return (
+      <div className="flex min-h-screen bg-[#FAFAFA]">
+        <SidebarAsesi isOpen={isOpen} setIsOpen={setIsOpen} />
+        <div className="min-w-0 flex-1 overflow-x-hidden">
+          <AsesiNavbar description="Pantau jadwal sertifikasi yang sudah Anda pilih, status pembayaran, dan tahapan asesmen." />
+          <main className="bg-[#FAFAFA] px-4 pb-8 pt-4 md:px-6 lg:px-8">
+            <div className="mx-auto w-full max-w-[1500px]">
+              <LoadingState />
+            </div>
+          </main>
+        </div>
+      </div>
+    );
   }
 
   return (
-    <div className="min-h-screen bg-[#FAFAFA] flex">
-      <SidebarAsesi
-        isOpen={isOpen}
-        setIsOpen={setIsOpen}
-      />
+    <div className="flex min-h-screen bg-[#FAFAFA]">
+      <SidebarAsesi isOpen={isOpen} setIsOpen={setIsOpen} />
+      <div className="min-w-0 flex-1 overflow-x-hidden">
+        <AsesiNavbar description="Pantau jadwal sertifikasi yang sudah Anda pilih, status pembayaran, dan tahapan asesmen." />
+        <main className="bg-[#FAFAFA] px-4 pb-8 pt-4 md:px-6 lg:px-8">
+          <div className="mx-auto w-full max-w-[1500px] space-y-5">
+           
 
-      <main className="flex-1 overflow-x-hidden p-4 md:p-6 lg:p-8">
-        <div className="mx-auto w-full max-w-[1500px] space-y-5">
-          <section className="overflow-hidden rounded-xl border border-[#071E3D]/10 bg-white shadow-sm">
-            <div className="border-b border-[#071E3D]/10 px-5 py-5 md:px-6">
-              <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-                <div>
-                  <div className="mb-3 h-1 w-10 rounded-full bg-[#CC6B27]" />
-
-                  <h1 className="text-[24px] font-black text-[#071E3D] md:text-[28px]">
-                    Jadwal{" "}
-                    <span className="text-[#CC6B27]">
-                      Saya
-                    </span>
-                  </h1>
-
-                  <p className="mt-1 max-w-3xl text-[13px] font-medium leading-5 text-[#182D4A]/70">
-                    Pantau jadwal sertifikasi,
-                    status pembayaran, dan tahapan
-                    asesmen yang harus Anda selesaikan.
-                  </p>
-                </div>
-
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      navigate("/asesi")
-                    }
-                    className="rounded-lg border border-[#071E3D]/20 bg-white px-4 py-2.5 text-[12px] font-bold text-[#071E3D] shadow-sm transition-all hover:border-[#071E3D] hover:bg-[#071E3D] hover:text-white"
-                  >
-                    Dashboard
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={handleRefresh}
-                    disabled={refreshing}
-                    className="rounded-lg border border-[#071E3D]/20 bg-white px-4 py-2.5 text-[12px] font-bold text-[#071E3D] shadow-sm transition-all hover:border-[#071E3D] hover:bg-[#071E3D] hover:text-white disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400"
-                  >
-                    <span className="flex items-center justify-center gap-2">
-                      {refreshing ? (
-                        <Loader2
-                          size={15}
-                          className="animate-spin"
-                        />
-                      ) : (
-                        <RefreshCcw
-                          size={15}
-                        />
-                      )}
-                      Refresh
-                    </span>
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 gap-4 p-5 md:grid-cols-3 md:p-6">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
               <StatCard
                 icon={
                   <CalendarDays
                     size={22}
                   />
                 }
-                label="Total Jadwal"
+                label="Jadwal Diikuti"
                 value={`${totalTersedia} Jadwal`}
                 tone="orange"
               />
 
               <StatCard
-                icon={
-                  <BadgeCheck
-                    size={22}
-                  />
-                }
-                label="Jadwal Dipilih"
-                value={`${totalDipilih} Dipilih`}
+                icon={<BadgeCheck size={22} />}
+                label="Pembayaran Lunas"
+                value={`${totalPaid} Jadwal`}
                 tone="green"
               />
 
@@ -1218,7 +1212,6 @@ export default function JadwalSaya() {
                 tone="orange"
               />
             </div>
-          </section>
 
           {error && (
             <ErrorAlert
@@ -1283,10 +1276,7 @@ export default function JadwalSaya() {
                     <option value="semua">
                       Semua Status
                     </option>
-                    <option value="dipilih">
-                      Dipilih
-                    </option>
-                    <option value="belum">
+                    <option value="belum_bayar">
                       Belum Bayar
                     </option>
                     <option value="validasi">
@@ -1426,6 +1416,12 @@ export default function JadwalSaya() {
                               idPeserta
                             ] || {}
                           }
+                          expanded={expandedScheduleId === item.id_jadwal}
+                          onToggle={() =>
+                            setExpandedScheduleId((previous) =>
+                              previous === item.id_jadwal ? null : item.id_jadwal
+                            )
+                          }
                           formatTanggal={
                             formatTanggal
                           }
@@ -1477,7 +1473,8 @@ export default function JadwalSaya() {
             mulaiFRIA05
           }
         />
-      </main>
+        </main>
+      </div>
     </div>
   );
 }
@@ -1499,6 +1496,8 @@ function ScheduleCard({
   presensiData,
   fria05Data,
   hasilAsesmenData,
+  expanded,
+  onToggle,
   formatTanggal,
   pilihJadwal,
   pergiBayar,
@@ -1617,8 +1616,16 @@ function ScheduleCard({
 
   return (
     <article className="overflow-hidden rounded-xl border border-[#071E3D]/10 bg-white shadow-sm">
-      <div className="border-b border-[#071E3D]/10 px-5 py-5 md:px-6">
-        <div className="flex items-center gap-4">
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={expanded}
+        aria-controls={`jadwal-saya-detail-${idJadwal}`}
+        className={`flex w-full items-center gap-4 px-5 py-5 text-left transition-colors md:px-6 ${
+          expanded ? "bg-[#FAFAFA]" : "bg-white hover:bg-[#FAFAFA]"
+        }`}
+      >
+        <div className="flex items-center gap-4 min-w-0 flex-1">
           <div className="flex w-11 shrink-0 items-center justify-center">
             <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-[#CC6B27]/10 text-[#CC6B27]">
               <BookOpen size={21} />
@@ -1637,17 +1644,7 @@ function ScheduleCard({
                 •
               </span>
 
-              {sudahDipilih ? (
-                <StatusBadge
-                  type="success"
-                  label="Dipilih"
-                />
-              ) : (
-                <StatusBadge
-                  type="light"
-                  label="Tersedia"
-                />
-              )}
+              <StatusBadge type="success" label="Dipilih" />
 
               <span className="text-[#071E3D]/20">
                 •
@@ -1691,9 +1688,16 @@ function ScheduleCard({
             </span>
           </div>
         </div>
-      </div>
+        <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#071E3D]/10 text-[#071E3D] transition-all ${
+          expanded ? "rotate-180 bg-[#071E3D] text-white" : "bg-white"
+        }`}>
+          <ChevronDown size={18} />
+        </div>
+      </button>
 
-      <div className="grid grid-cols-1 gap-3 p-5 md:grid-cols-2 xl:grid-cols-4 md:p-6">
+      {expanded && (
+        <div id={`jadwal-saya-detail-${idJadwal}`} className="border-t border-[#071E3D]/10">
+          <div className="grid grid-cols-1 gap-3 p-5 md:grid-cols-2 xl:grid-cols-4 md:p-6">
         <DetailItem
           icon={
             <CalendarCheck size={18} />
@@ -1923,7 +1927,9 @@ function ScheduleCard({
             Bayar Sekarang
           </button>
         )}
-      </div>
+        </div>
+        </div>
+      )}
     </article>
   );
 }
@@ -2106,13 +2112,13 @@ function EmptyState({
       <h3 className="text-[16px] font-bold text-[#071E3D]">
         {search
           ? "Jadwal Tidak Ditemukan"
-          : "Belum Ada Jadwal"}
+          : "Belum Ada Jadwal Dipilih"}
       </h3>
 
       <p className="mx-auto mt-2 max-w-md text-[12px] font-medium leading-relaxed text-[#182D4A]/60">
         {search
           ? "Coba gunakan kata kunci lain untuk mencari jadwal sertifikasi."
-          : "Saat ini belum ada jadwal sertifikasi yang tersedia."}
+          : "Anda belum memilih jadwal sertifikasi. Silakan buka menu Skema Sertifikasi untuk melihat dan memilih jadwal yang tersedia."}
       </p>
     </div>
   );

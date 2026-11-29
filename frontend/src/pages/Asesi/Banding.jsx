@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import axios from "axios";
 import { useNavigate } from "react-router-dom";
 import SidebarAsesi from "../../components/sidebar/SidebarAsesi";
+import AsesiNavbar from "../../components/navbar/AsesiNavbar.jsx";
 import {
   AlertTriangle,
   Send,
@@ -259,98 +260,11 @@ export default function Banding() {
         setIsOpen={setSidebarOpen}
       />
 
-      <main className="flex-1 overflow-x-hidden p-4 transition-all duration-300 md:p-6 lg:p-8">
-        <div className="mx-auto w-full max-w-[1500px] space-y-5">
-          <section className="overflow-hidden rounded-xl border border-[#071E3D]/10 bg-white shadow-sm">
-            <div className="border-b border-[#071E3D]/10 px-5 py-5 md:px-6">
-              <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-                <div>
-                  <div className="mb-3 h-1 w-10 rounded-full bg-[#CC6B27]" />
+      <div className="min-w-0 flex-1 overflow-x-hidden">
+        <AsesiNavbar description="Ajukan banding terkait proses asesmen atau hasil uji kompetensi Anda." />
+        <main className="flex-1 bg-[#FAFAFA]">
+          <div className="mx-auto w-full max-w-[1500px] space-y-5 px-4 pb-8 pt-4 md:px-6 lg:px-8">
 
-                  <h1 className="text-[24px] font-black text-[#071E3D] md:text-[28px]">
-                    Pengajuan{" "}
-                    <span className="text-[#CC6B27]">
-                      Banding
-                    </span>
-                  </h1>
-
-                  <p className="mt-1 max-w-3xl text-[13px] font-medium leading-5 text-[#182D4A]/70">
-                    Ajukan banding terkait proses
-                    asesmen atau hasil uji kompetensi
-                    melalui formulir yang tersedia.
-                  </p>
-                </div>
-
-                <div className="flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    onClick={scrollToForm}
-                    className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#CC6B27] px-4 py-2.5 text-[12px] font-bold text-white shadow-sm transition-all hover:bg-[#071E3D]"
-                  >
-                    <MessageSquareText
-                      size={15}
-                    />
-                    Tulis Banding
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={
-                      handleRefresh
-                    }
-                    disabled={
-                      refreshing
-                    }
-                    className="inline-flex items-center justify-center gap-2 rounded-lg border border-[#071E3D]/20 bg-white px-4 py-2.5 text-[12px] font-bold text-[#071E3D] shadow-sm transition-all hover:border-[#071E3D] hover:bg-[#071E3D] hover:text-white disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400"
-                  >
-                    {refreshing ? (
-                      <Loader2
-                        size={15}
-                        className="animate-spin"
-                      />
-                    ) : (
-                      <RefreshCcw
-                        size={15}
-                      />
-                    )}
-                    Refresh
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 gap-4 p-5 md:grid-cols-3 md:p-6">
-              <MiniStat
-                icon={
-                  <ClipboardList
-                    size={22}
-                  />
-                }
-                label="Total Banding"
-                value={`${totalBanding} Pengajuan`}
-              />
-
-              <MiniStat
-                icon={
-                  <Calendar
-                    size={22}
-                  />
-                }
-                label="Banding Terakhir"
-                value={bandingTerakhir}
-              />
-
-              <MiniStat
-                icon={
-                  <ShieldCheck
-                    size={22}
-                  />
-                }
-                label="Status Fitur"
-                value="Tersedia"
-              />
-            </div>
-          </section>
 
           <section className="overflow-hidden rounded-xl border border-[#071E3D]/10 bg-white shadow-sm">
             <div className="border-b-4 border-[#CC6B27] bg-[#071E3D] px-5 py-3.5 md:px-6">
@@ -396,10 +310,10 @@ export default function Banding() {
             </div>
           </section>
 
-          <section className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[430px_1fr]">
+          <section className="grid grid-cols-1 items-stretch gap-5 xl:grid-cols-[430px_1fr]">
             <div
               id="form-banding"
-              className="overflow-hidden rounded-xl border border-[#071E3D]/10 bg-white shadow-sm xl:sticky xl:top-6"
+              className="flex h-full flex-col overflow-hidden rounded-xl border border-[#071E3D]/10 bg-white shadow-sm"
             >
               <div className="border-b-4 border-[#CC6B27] bg-[#071E3D] px-5 py-4">
                 <div className="flex items-center gap-3">
@@ -425,7 +339,7 @@ export default function Banding() {
                 onSubmit={
                   submitBanding
                 }
-                className="space-y-5 p-5 md:p-6"
+                className="flex flex-1 flex-col gap-5 p-5 md:p-6"
               >
                 <div>
                   <label
@@ -467,35 +381,12 @@ export default function Banding() {
                   </div>
                 </div>
 
-                <div className="rounded-lg border border-[#CC6B27]/15 bg-[#CC6B27]/5 p-4">
-                  <div className="flex items-start gap-3">
-                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#CC6B27]/10 text-[#CC6B27]">
-                      <AlertTriangle
-                        size={16}
-                      />
-                    </div>
-
-                    <div>
-                      <p className="text-[12px] font-bold text-[#071E3D]">
-                        Catatan Pengajuan
-                      </p>
-
-                      <p className="mt-1 text-[11px] font-medium leading-5 text-[#182D4A]/65">
-                        Pastikan alasan banding
-                        sesuai dengan kondisi
-                        sebenarnya sebelum
-                        mengirimkan pengajuan.
-                      </p>
-                    </div>
-                  </div>
-                </div>
-
                 <button
                   type="submit"
                   disabled={
                     submitting
                   }
-                  className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#CC6B27] px-5 py-3 text-[12px] font-bold text-white shadow-sm transition-all hover:bg-[#071E3D] disabled:cursor-not-allowed disabled:bg-[#CC6B27]/50"
+                  className="mt-auto flex w-full items-center justify-center gap-2 rounded-lg bg-[#CC6B27] px-5 py-3 text-[12px] font-bold text-white shadow-sm transition-all hover:bg-[#071E3D] disabled:cursor-not-allowed disabled:bg-[#CC6B27]/50"
                 >
                   {submitting ? (
                     <Loader2
@@ -521,7 +412,7 @@ export default function Banding() {
               </form>
             </div>
 
-            <div className="overflow-hidden rounded-xl border border-[#071E3D]/10 bg-white shadow-sm">
+            <div className="flex h-full flex-col overflow-hidden rounded-xl border border-[#071E3D]/10 bg-white shadow-sm">
               <div className="border-b-4 border-[#CC6B27] bg-[#071E3D] px-5 py-4 md:px-6">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                   <div className="flex items-center gap-3">
@@ -567,7 +458,7 @@ export default function Banding() {
                 </div>
               </div>
 
-              <div className="p-5 md:p-6">
+              <div className="flex-1 p-5 md:p-6">
                 {loading ? (
                   <LoadingHistory />
                 ) : riwayatBanding.length ===
@@ -598,8 +489,9 @@ export default function Banding() {
               </div>
             </div>
           </section>
-        </div>
-      </main>
+          </div>
+        </main>
+      </div>
     </div>
   );
 }
@@ -874,7 +766,7 @@ function LoadingHistory() {
 
 function EmptyState() {
   return (
-    <div className="rounded-lg border border-dashed border-[#071E3D]/15 bg-[#FAFAFA] px-6 py-14 text-center">
+    <div className="flex h-full min-h-[280px] flex-col items-center justify-center rounded-lg border border-dashed border-[#071E3D]/15 bg-[#FAFAFA] px-6 py-14 text-center">
       <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-lg bg-white text-[#071E3D]/20">
         <Inbox
           size={30}

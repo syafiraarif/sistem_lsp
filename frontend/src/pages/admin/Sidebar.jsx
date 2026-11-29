@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect, useRef } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import {
@@ -22,6 +23,7 @@ import {
   FaStar,
 } from "react-icons/fa";
 import { Menu, X, LogOut } from "lucide-react";
+import api from "../../services/api";
 import { motion, AnimatePresence } from "framer-motion";
 
 const Sidebar = () => {
@@ -31,9 +33,19 @@ const Sidebar = () => {
   const [isOpen, setIsOpen] = useState(false);
   const [isHovered, setIsHovered] = useState(false);
   const [showLogoutModal, setShowLogoutModal] = useState(false);
+
+  const [notificationCounts, setNotificationCounts] = useState({
+    pengaduan: 0,
+    banding: 0,
+    feedback: 0,
+    pendaftaran: 0,
+    pembayaran: 0,
+  });
+
   const [isPinned, setIsPinned] = useState(() => {
     return localStorage.getItem("sidebarPinned") === "true";
   });
+
   const [openMenus, setOpenMenus] = useState({
     standar: false,
     asesi: false,
@@ -44,12 +56,170 @@ const Sidebar = () => {
     localStorage.setItem("sidebarPinned", isPinned);
   }, [isPinned]);
 
+  // Mengambil jumlah data yang masih membutuhkan perhatian Admin.
+  useEffect(() => {
+    let isMounted = true;
+    const feedbackSeenKey = "adminFeedbackLastSeenAt";
+    const isFeedbackPage = location.pathname.startsWith("/admin/feedback");
+
+    // Feedback dianggap sudah dilihat ketika Admin membuka halamannya.
+    if (isFeedbackPage) {
+      localStorage.setItem(feedbackSeenKey, String(Date.now()));
+    }
+
+    const getRows = (result) => {
+      if (!result || result.status !== "fulfilled") return null;
+
+      const body = result.value?.data;
+      const data = body?.data ?? body;
+
+      if (Array.isArray(data)) return data;
+      if (Array.isArray(data?.rows)) return data.rows;
+      if (Array.isArray(data?.items)) return data.items;
+
+      return [];
+    };
+
+    const fetchNotificationCounts = async () => {
+      if (!localStorage.getItem("token")) {
+        if (isMounted) {
+          setNotificationCounts({
+            pengaduan: 0,
+            banding: 0,
+            feedback: 0,
+            pendaftaran: 0,
+            pembayaran: 0,
+          });
+        }
+        return;
+      }
+
+      const results = await Promise.allSettled([
+        api.get("/admin/pengaduan"),
+        api.get("/admin/banding"),
+        api.get("/admin/feedback"),
+        api.get("/admin/pendaftaran"),
+        api.get("/admin/pembayaran"),
+      ]);
+
+      const pengaduanRows = getRows(results[0]);
+      const bandingRows = getRows(results[1]);
+      const feedbackRows = getRows(results[2]);
+      const pendaftaranRows = getRows(results[3]);
+      const pembayaranRows = getRows(results[4]);
+
+      const lastFeedbackSeen = Number(
+        localStorage.getItem(feedbackSeenKey) || 0
+      );
+
+      const newFeedbackCount = isFeedbackPage
+        ? 0
+        : feedbackRows === null
+          ? null
+          : feedbackRows.filter((item) => {
+              const createdAt = new Date(
+                item.created_at || item.createdAt || 0
+              ).getTime();
+
+              return (
+                Number.isFinite(createdAt) &&
+                createdAt > lastFeedbackSeen
+              );
+            }).length;
+
+      const nextCounts = {
+        pengaduan:
+          pengaduanRows === null
+            ? null
+            : pengaduanRows.filter(
+                (item) =>
+                  !item.status_pengaduan ||
+                  item.status_pengaduan === "masuk"
+              ).length,
+
+        banding:
+          bandingRows === null
+            ? null
+            : bandingRows.filter(
+                (item) =>
+                  (item.status_progress || "diajukan") === "diajukan" &&
+                  (item.keputusan || "belum_diputuskan") === "belum_diputuskan"
+              ).length,
+
+        feedback: newFeedbackCount,
+
+        pendaftaran:
+          pendaftaranRows === null
+            ? null
+            : pendaftaranRows.filter(
+                (item) =>
+                  String(item.status || "").toLowerCase() === "pending"
+              ).length,
+
+        pembayaran:
+          pembayaranRows === null
+            ? null
+            : pembayaranRows.filter((item) =>
+                ["pending", "menunggu_validasi"].includes(
+                  String(item.status || "").toLowerCase()
+                )
+              ).length,
+      };
+
+      if (isMounted) {
+        setNotificationCounts((previous) => ({
+          pengaduan: nextCounts.pengaduan ?? previous.pengaduan,
+          banding: nextCounts.banding ?? previous.banding,
+          feedback: nextCounts.feedback ?? previous.feedback,
+          pendaftaran: nextCounts.pendaftaran ?? previous.pendaftaran,
+          pembayaran: nextCounts.pembayaran ?? previous.pembayaran,
+        }));
+      }
+    };
+
+    fetchNotificationCounts();
+
+    // Perbarui notifikasi secara berkala.
+    const intervalId = window.setInterval(
+      fetchNotificationCounts,
+      15000
+    );
+
+    // Perbarui ketika Admin kembali membuka tab.
+    const handleFocus = () => fetchNotificationCounts();
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        fetchNotificationCounts();
+      }
+    };
+
+    window.addEventListener("focus", handleFocus);
+    document.addEventListener(
+      "visibilitychange",
+      handleVisibilityChange
+    );
+
+    return () => {
+      isMounted = false;
+      window.clearInterval(intervalId);
+      window.removeEventListener("focus", handleFocus);
+      document.removeEventListener(
+        "visibilitychange",
+        handleVisibilityChange
+      );
+    };
+  }, [location.pathname]);
+
   useEffect(() => {
     const path = location.pathname;
+
     setOpenMenus((prev) => {
       const newState = { ...prev };
+
       const isPathActive = (pathsArray) =>
         pathsArray.some((p) => path.startsWith(p));
+
       newState.standar = isPathActive([
         "/admin/unit-kompetensi",
         "/admin/skkni",
@@ -57,27 +227,39 @@ const Sidebar = () => {
         "/admin/bank-soal",
         "/admin/bank-soal-pg",
       ]);
+
       newState.asesi = isPathActive([
         "/admin/asesi",
         "/admin/verifikasi-pendaftaran",
         "/admin/asesi/belum-kompeten",
       ]);
+
       newState.asesor = isPathActive(["/admin/asesor"]);
+
       return newState;
     });
   }, [location.pathname]);
 
   useEffect(() => {
-    const savedScrollPos = sessionStorage.getItem("sidebarScrollPosition");
+    const savedScrollPos = sessionStorage.getItem(
+      "sidebarScrollPosition"
+    );
+
     if (sidebarContentRef.current && savedScrollPos) {
-      sidebarContentRef.current.scrollTop = parseInt(savedScrollPos, 10);
+      sidebarContentRef.current.scrollTop = parseInt(
+        savedScrollPos,
+        10
+      );
     }
   }, []);
 
   const isExpanded = isOpen || isHovered || isPinned;
 
   const handleScroll = (e) => {
-    sessionStorage.setItem("sidebarScrollPosition", e.target.scrollTop);
+    sessionStorage.setItem(
+      "sidebarScrollPosition",
+      e.target.scrollTop
+    );
   };
 
   const toggleMenu = (key) => {
@@ -87,16 +269,20 @@ const Sidebar = () => {
         asesi: false,
         asesor: false,
       };
+
       newState[key] = !prev[key];
+
       return newState;
     });
   };
 
   const isActive = (path) =>
-    location.pathname === path || location.pathname.startsWith(`${path}/`);
+    location.pathname === path ||
+    location.pathname.startsWith(`${path}/`);
 
   const handleNav = (path) => {
     navigate(path);
+
     if (window.innerWidth < 1024) {
       setIsOpen(false);
     }
@@ -108,6 +294,7 @@ const Sidebar = () => {
     localStorage.removeItem("user");
     localStorage.removeItem("id_user");
     localStorage.removeItem("id_tuk");
+
     navigate("/login", { replace: true });
   };
 
@@ -136,6 +323,7 @@ const Sidebar = () => {
               onClick={() => setIsOpen(false)}
               className="fixed inset-0 bg-[#071E3D]/50 backdrop-blur-sm z-[60] lg:hidden"
             />
+
             <motion.aside
               initial={{ x: "-100%" }}
               animate={{ x: 0 }}
@@ -145,6 +333,7 @@ const Sidebar = () => {
             >
               <SidebarContent
                 location={location}
+                notificationCounts={notificationCounts}
                 openMenus={openMenus}
                 toggleMenu={toggleMenu}
                 isActive={isActive}
@@ -173,6 +362,7 @@ const Sidebar = () => {
       >
         <SidebarContent
           location={location}
+          notificationCounts={notificationCounts}
           openMenus={openMenus}
           toggleMenu={toggleMenu}
           isActive={isActive}
@@ -211,12 +401,15 @@ const Sidebar = () => {
               <div className="w-14 h-14 mx-auto mb-4 rounded-lg bg-red-50 text-red-500 flex items-center justify-center">
                 <LogOut size={26} />
               </div>
+
               <h2 className="text-xl font-black text-[#071E3D] mb-2">
                 Keluar dari Sistem?
               </h2>
+
               <p className="text-[#182D4A]/70 text-sm font-medium mb-7">
                 Apakah Anda yakin ingin logout dari dashboard Admin?
               </p>
+
               <div className="grid grid-cols-2 gap-3">
                 <button
                   type="button"
@@ -225,6 +418,7 @@ const Sidebar = () => {
                 >
                   Batal
                 </button>
+
                 <button
                   type="button"
                   onClick={confirmLogout}
@@ -243,6 +437,7 @@ const Sidebar = () => {
 
 const SidebarContent = ({
   location,
+  notificationCounts,
   openMenus,
   toggleMenu,
   isActive,
@@ -263,9 +458,11 @@ const SidebarContent = ({
       isActive("/admin/skema") ||
       isActive("/admin/bank-soal") ||
       isActive("/admin/bank-soal-pg"),
+
     asesi:
       isActive("/admin/asesi") ||
       isActive("/admin/verifikasi-pendaftaran"),
+
     asesor: isActive("/admin/asesor"),
   };
 
@@ -281,10 +478,13 @@ const SidebarContent = ({
         >
           <div
             className={`relative w-12 h-12 rounded-xl bg-[#071E3D] text-white flex items-center justify-center text-xl transition-all duration-300 ${
-              isPinned ? "ring-2 ring-[#CC6B27]/40 scale-95" : "group-hover:scale-105"
+              isPinned
+                ? "ring-2 ring-[#CC6B27]/40 scale-95"
+                : "group-hover:scale-105"
             }`}
           >
             <FaUniversity />
+
             {isPinned && (
               <div className="absolute -top-1.5 -right-1.5 bg-[#CC6B27] rounded-full p-1 text-[8px]">
                 <FaThumbtack />
@@ -292,6 +492,7 @@ const SidebarContent = ({
             )}
           </div>
         </button>
+
         <div
           className={`overflow-hidden whitespace-nowrap transition-opacity duration-150 ${
             isExpanded ? "opacity-100" : "opacity-0"
@@ -300,10 +501,12 @@ const SidebarContent = ({
           <h1 className="text-xl font-black text-[#071E3D] uppercase truncate max-w-[190px] leading-tight">
             S.I.LSP
           </h1>
+
           <p className="text-[10px] font-black text-[#CC6B27] uppercase tracking-widest mt-0.5">
             Dashboard Admin
           </p>
         </div>
+
         {isMobile && (
           <button
             type="button"
@@ -315,7 +518,7 @@ const SidebarContent = ({
         )}
       </div>
 
-      {/* NAVIGATION MENUS - overflow-x-hidden ditambahkan agar tidak ada scrollbar menyamping */}
+      {/* NAVIGATION MENUS */}
       <nav
         ref={sidebarContentRef}
         onScroll={handleScroll}
@@ -329,27 +532,34 @@ const SidebarContent = ({
             onClick={() => handleNav("/admin/dashboard")}
             isExpanded={isExpanded}
           />
+
           <NavItem
             icon={<FaBullhorn />}
             label="Layanan Pengaduan"
             active={isActive("/admin/pengaduan")}
             onClick={() => handleNav("/admin/pengaduan")}
             isExpanded={isExpanded}
+            badgeCount={notificationCounts.pengaduan}
           />
+
           <NavItem
             icon={<FaGavel />}
             label="Layanan Banding"
             active={isActive("/admin/banding")}
             onClick={() => handleNav("/admin/banding")}
             isExpanded={isExpanded}
+            badgeCount={notificationCounts.banding}
           />
+
           <NavItem
             icon={<FaStar />}
             label="Layanan Feedback"
             active={isActive("/admin/feedback")}
             onClick={() => handleNav("/admin/feedback")}
             isExpanded={isExpanded}
+            badgeCount={notificationCounts.feedback}
           />
+
           <NavItem
             icon={<FaChartBar />}
             label="Laporan Sertifikasi"
@@ -357,6 +567,7 @@ const SidebarContent = ({
             onClick={() => handleNav("/admin/laporan-sertifikasi")}
             isExpanded={isExpanded}
           />
+
           <NavItem
             icon={<FaBook />}
             label="Dokumen Mutu"
@@ -364,6 +575,7 @@ const SidebarContent = ({
             onClick={() => handleNav("/admin/dokumen-mutu")}
             isExpanded={isExpanded}
           />
+
           <DropdownItem
             icon={<FaAward />}
             label="Standar Kompetensi"
@@ -372,6 +584,7 @@ const SidebarContent = ({
             onClick={() => toggleMenu("standar")}
             isExpanded={isExpanded}
           />
+
           {openMenus.standar && isExpanded && (
             <SubMenu>
               <SubItem
@@ -379,11 +592,13 @@ const SidebarContent = ({
                 active={isActive("/admin/skkni")}
                 onClick={() => handleNav("/admin/skkni")}
               />
+
               <SubItem
                 label="Skema Sertifikasi"
                 active={isActive("/admin/skema")}
                 onClick={() => handleNav("/admin/skema")}
               />
+
               <SubItem
                 label="Unit Kompetensi"
                 active={isActive("/admin/unit-kompetensi")}
@@ -391,6 +606,7 @@ const SidebarContent = ({
               />
             </SubMenu>
           )}
+
           <NavItem
             icon={<FaCalendarAlt />}
             label="Jadwal Uji Kompetensi"
@@ -398,6 +614,7 @@ const SidebarContent = ({
             onClick={() => handleNav("/admin/jadwal/uji-kompetensi")}
             isExpanded={isExpanded}
           />
+
           <NavItem
             icon={<FaBuilding />}
             label="Tempat Uji Kompetensi"
@@ -405,6 +622,7 @@ const SidebarContent = ({
             onClick={() => handleNav("/admin/tuk")}
             isExpanded={isExpanded}
           />
+
           <DropdownItem
             icon={<FaUserGraduate />}
             label="Data Asesi"
@@ -412,7 +630,9 @@ const SidebarContent = ({
             open={openMenus.asesi}
             onClick={() => toggleMenu("asesi")}
             isExpanded={isExpanded}
+            badgeCount={notificationCounts.pendaftaran}
           />
+
           {openMenus.asesi && isExpanded && (
             <SubMenu>
               <SubItem
@@ -420,21 +640,26 @@ const SidebarContent = ({
                 active={isActive("/admin/asesi/tambah")}
                 onClick={() => handleNav("/admin/asesi/tambah")}
               />
+
               <SubItem
                 label="Pendaftar Baru"
                 active={isActive("/admin/verifikasi-pendaftaran")}
                 onClick={() => handleNav("/admin/verifikasi-pendaftaran")}
+                badgeCount={notificationCounts.pendaftaran}
               />
+
               <SubItem
                 label="Terjadwal"
                 active={isActive("/admin/asesi/terjadwal")}
                 onClick={() => handleNav("/admin/asesi/terjadwal")}
               />
+
               <SubItem
                 label="Kompeten"
                 active={isActive("/admin/asesi/kompeten")}
                 onClick={() => handleNav("/admin/asesi/kompeten")}
               />
+
               <SubItem
                 label="Belum Kompeten"
                 active={isActive("/admin/asesi/belum-kompeten")}
@@ -442,6 +667,7 @@ const SidebarContent = ({
               />
             </SubMenu>
           )}
+
           <DropdownItem
             icon={<FaUserTie />}
             label="Data Asesor"
@@ -450,6 +676,7 @@ const SidebarContent = ({
             onClick={() => toggleMenu("asesor")}
             isExpanded={isExpanded}
           />
+
           {openMenus.asesor && isExpanded && (
             <SubMenu>
               <SubItem
@@ -457,6 +684,7 @@ const SidebarContent = ({
                 active={location.pathname === "/admin/asesor"}
                 onClick={() => handleNav("/admin/asesor")}
               />
+
               <SubItem
                 label="Statistik Wilayah"
                 active={isActive("/admin/asesor/statistik")}
@@ -464,6 +692,7 @@ const SidebarContent = ({
               />
             </SubMenu>
           )}
+
           <NavItem
             icon={<FaCommentDots />}
             label="Notifikasi"
@@ -471,13 +700,16 @@ const SidebarContent = ({
             onClick={() => handleNav("/admin/notifikasi")}
             isExpanded={isExpanded}
           />
+
           <NavItem
             icon={<FaMoneyBillWave />}
             label="Validasi Pembayaran"
             active={isActive("/admin/pembayaran")}
             onClick={() => handleNav("/admin/pembayaran")}
             isExpanded={isExpanded}
+            badgeCount={notificationCounts.pembayaran}
           />
+
           <NavItem
             icon={<FaEye />}
             label="Surveillance"
@@ -500,6 +732,7 @@ const SidebarContent = ({
             <FaSignOutAlt className="text-[18px]" />
           </button>
         </div>
+
         <button
           type="button"
           onClick={handleLogout}
@@ -507,7 +740,9 @@ const SidebarContent = ({
             isExpanded ? "opacity-100" : "opacity-0"
           }`}
         >
-          <span className="text-[13px] font-bold whitespace-nowrap">Keluar dari Sistem</span>
+          <span className="text-[13px] font-bold whitespace-nowrap">
+            Keluar dari Sistem
+          </span>
         </button>
       </div>
     </>
@@ -515,25 +750,47 @@ const SidebarContent = ({
 };
 
 /* --- SUB COMPONENTS --- */
-function NavItem({ icon, label, active, onClick, isExpanded }) {
+
+function NavItem({
+  icon,
+  label,
+  active,
+  onClick,
+  isExpanded,
+  badgeCount = 0,
+}) {
+  const hasBadge = Number(badgeCount) > 0;
+  const badgeLabel = Number(badgeCount) > 99 ? "99+" : badgeCount;
+
   return (
     <button
       type="button"
       onClick={onClick}
-      title={!isExpanded ? label : ""}
+      title={
+        !isExpanded
+          ? `${label}${hasBadge ? ` (${badgeCount} perlu diperiksa)` : ""}`
+          : ""
+      }
       className="group w-full min-h-14 flex items-center"
     >
       <div className="w-24 h-14 flex items-center justify-center shrink-0">
         <div
-          className={`w-12 h-12 rounded-xl flex items-center justify-center transition-colors duration-150 text-[18px] ${
+          className={`relative w-12 h-12 rounded-xl flex items-center justify-center transition-colors duration-150 text-[18px] ${
             active
               ? "bg-[#CC6B27]/10 border border-[#CC6B27]/20 text-[#CC6B27]"
               : "text-[#182D4A]/60 group-hover:bg-[#CC6B27]/5 group-hover:text-[#CC6B27]"
           }`}
         >
           {icon}
+
+          {hasBadge && !isExpanded && (
+            <span className="absolute -right-2 -top-2 flex h-[19px] min-w-[19px] items-center justify-center rounded-full border-2 border-white bg-red-500 px-1 text-[9px] font-black leading-none text-white shadow-sm">
+              {badgeLabel}
+            </span>
+          )}
         </div>
       </div>
+
       <div
         className={`min-h-14 flex-1 pr-5 flex items-center justify-between gap-3 overflow-hidden transition-opacity duration-150 ${
           isExpanded ? "opacity-100" : "opacity-0"
@@ -546,12 +803,29 @@ function NavItem({ icon, label, active, onClick, isExpanded }) {
         >
           {label}
         </span>
+
+        {hasBadge && isExpanded && (
+          <span className="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-red-500 px-1.5 text-[10px] font-black leading-none text-white shadow-sm">
+            {badgeLabel}
+          </span>
+        )}
       </div>
     </button>
   );
 }
 
-function DropdownItem({ icon, label, active, open, onClick, isExpanded }) {
+function DropdownItem({
+  icon,
+  label,
+  active,
+  open,
+  onClick,
+  isExpanded,
+  badgeCount = 0,
+}) {
+  const hasBadge = Number(badgeCount) > 0;
+  const badgeLabel = Number(badgeCount) > 99 ? "99+" : badgeCount;
+
   return (
     <button
       type="button"
@@ -561,15 +835,22 @@ function DropdownItem({ icon, label, active, open, onClick, isExpanded }) {
     >
       <div className="w-24 h-14 flex items-center justify-center shrink-0">
         <div
-          className={`w-12 h-12 rounded-xl flex items-center justify-center transition-colors duration-150 text-[18px] ${
+          className={`relative w-12 h-12 rounded-xl flex items-center justify-center transition-colors duration-150 text-[18px] ${
             active
               ? "bg-[#CC6B27]/10 border border-[#CC6B27]/20 text-[#CC6B27]"
               : "text-[#182D4A]/60 group-hover:bg-[#CC6B27]/5 group-hover:text-[#CC6B27]"
           }`}
         >
           {icon}
+
+          {hasBadge && !isExpanded && (
+            <span className="absolute -right-2 -top-2 flex h-[19px] min-w-[19px] items-center justify-center rounded-full border-2 border-white bg-red-500 px-1 text-[9px] font-black leading-none text-white shadow-sm">
+              {badgeLabel}
+            </span>
+          )}
         </div>
       </div>
+
       <div
         className={`min-h-14 flex-1 pr-5 flex items-center justify-between gap-3 overflow-hidden transition-opacity duration-150 ${
           isExpanded ? "opacity-100" : "opacity-0"
@@ -582,6 +863,7 @@ function DropdownItem({ icon, label, active, open, onClick, isExpanded }) {
         >
           {label}
         </span>
+
         {open ? (
           <FaChevronDown
             className={`text-[10px] shrink-0 ${
@@ -604,7 +886,15 @@ function SubMenu({ children }) {
   return <div className="ml-24 mr-5 mb-2 space-y-1">{children}</div>;
 }
 
-function SubItem({ label, active, onClick }) {
+function SubItem({
+  label,
+  active,
+  onClick,
+  badgeCount = 0,
+}) {
+  const hasBadge = Number(badgeCount) > 0;
+  const badgeLabel = Number(badgeCount) > 99 ? "99+" : badgeCount;
+
   return (
     <button
       type="button"
@@ -620,6 +910,7 @@ function SubItem({ label, active, onClick }) {
           active ? "bg-[#CC6B27]" : "bg-[#182D4A]/30 group-hover:bg-[#CC6B27]"
         }`}
       />
+
       <span
         className={`text-[12px] leading-snug ${
           active ? "font-bold" : "font-semibold"
@@ -627,6 +918,12 @@ function SubItem({ label, active, onClick }) {
       >
         {label}
       </span>
+
+      {hasBadge && (
+        <span className="ml-auto inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-red-500 px-1.5 text-[10px] font-black leading-none text-white shadow-sm">
+          {badgeLabel}
+        </span>
+      )}
     </button>
   );
 }

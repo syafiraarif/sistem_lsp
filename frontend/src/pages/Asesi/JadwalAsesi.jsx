@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import SidebarAsesi from "../../components/sidebar/SidebarAsesi";
+import AsesiNavbar from "../../components/navbar/AsesiNavbar";
 import axios from "axios";
 import { useNavigate } from "react-router-dom";
 import {
@@ -11,13 +12,12 @@ import {
   CheckCircle,
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
   Clock,
-  Filter,
   Inbox,
   Loader2,
   MapPin,
   MonitorCheck,
-  RefreshCcw,
   Search,
   ShieldCheck,
   Tag,
@@ -30,13 +30,13 @@ export default function JadwalAsesi() {
   const [jadwal, setJadwal] = useState([]);
   const [myJadwal, setMyJadwal] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
   const [choosingId, setChoosingId] = useState(null);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("semua");
   const [error, setError] = useState("");
   const [isOpen, setIsOpen] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
+  const [expandedScheduleId, setExpandedScheduleId] = useState(null);
 
   const itemsPerPage = 3;
 
@@ -93,14 +93,9 @@ export default function JadwalAsesi() {
     };
   };
 
-  const loadData = async (showSuccess = false) => {
+  const loadData = async () => {
     try {
-      if (showSuccess) {
-        setRefreshing(true);
-      } else {
-        setLoading(true);
-      }
-
+      setLoading(true);
       setError("");
 
       const token = getToken();
@@ -147,12 +142,6 @@ export default function JadwalAsesi() {
       setMyJadwal(selected);
       setCurrentPage(1);
 
-      if (showSuccess) {
-        await notifikasi.sukses(
-          "Berhasil",
-          "Data jadwal sertifikasi berhasil diperbarui."
-        );
-      }
     } catch (err) {
       console.error(
         "LOAD JADWAL ERROR:",
@@ -165,20 +154,9 @@ export default function JadwalAsesi() {
 
       setError(message);
 
-      if (showSuccess) {
-        await notifikasi.gagal(
-          "Gagal",
-          message
-        );
-      } else {
-        await notifikasi.peringatan(
-          "Data Tidak Tersedia",
-          message
-        );
-      }
+      await notifikasi.peringatan("Data Tidak Tersedia", message);
     } finally {
       setLoading(false);
-      setRefreshing(false);
     }
   };
 
@@ -284,7 +262,7 @@ export default function JadwalAsesi() {
         "Jadwal sertifikasi berhasil dipilih."
       );
 
-      await loadData(false);
+      await loadData();
     } catch (err) {
       const message =
         err.response?.data?.message ||
@@ -302,7 +280,7 @@ export default function JadwalAsesi() {
           "Anda sudah terdaftar pada jadwal ini."
         );
 
-        await loadData(false);
+        await loadData();
       } else if (
         err.response?.status ===
         429
@@ -472,11 +450,6 @@ export default function JadwalAsesi() {
     totalPages,
   ]);
 
-  const handleRefresh =
-    async () => {
-      await loadData(true);
-    };
-
   if (loading) {
     return (
       <LoadingScreen />
@@ -484,111 +457,36 @@ export default function JadwalAsesi() {
   }
 
   return (
-    <div className="min-h-screen bg-[#FAFAFA] flex">
-      <SidebarAsesi
-        isOpen={isOpen}
-        setIsOpen={setIsOpen}
-      />
+    <div className="flex min-h-screen bg-[#FAFAFA]">
+      <SidebarAsesi isOpen={isOpen} setIsOpen={setIsOpen} />
 
-      <main className="flex-1 overflow-x-hidden p-4 md:p-6 lg:p-8">
-        <div className="mx-auto w-full max-w-[1500px] space-y-5">
-          <section className="overflow-hidden rounded-xl border border-[#071E3D]/10 bg-white shadow-sm">
-            <div className="border-b border-[#071E3D]/10 px-5 py-5 md:px-6">
-              <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-                <div>
-                  <div className="mb-3 h-1 w-10 rounded-full bg-[#CC6B27]" />
+      <div className="min-w-0 flex-1 overflow-x-hidden">
+        <AsesiNavbar description="Pantau jadwal sertifikasi yang tersedia dan pilih jadwal uji kompetensi sesuai skema Anda." />
 
-                  <h1 className="text-[24px] font-black text-[#071E3D] md:text-[28px]">
-                    Pilih{" "}
-                    <span className="text-[#CC6B27]">
-                      Jadwal
-                    </span>
-                  </h1>
+        <main className="flex-1 bg-[#FAFAFA]">
+          <div className="mx-auto w-full max-w-[1500px] space-y-6 px-4 pb-8 pt-4 md:px-6 lg:px-8">
+          
 
-                  <p className="mt-1 max-w-3xl text-[13px] font-medium leading-5 text-[#182D4A]/70">
-                    Pilih jadwal uji kompetensi
-                    yang tersedia sesuai dengan
-                    skema sertifikasi yang akan
-                    Anda ikuti.
-                  </p>
-                </div>
-
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      navigate(
-                        "/asesi"
-                      )
-                    }
-                    className="rounded-lg border border-[#071E3D]/20 bg-white px-4 py-2.5 text-[12px] font-bold text-[#071E3D] shadow-sm transition-all hover:border-[#071E3D] hover:bg-[#071E3D] hover:text-white"
-                  >
-                    Dashboard
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={
-                      handleRefresh
-                    }
-                    disabled={
-                      refreshing
-                    }
-                    className="rounded-lg border border-[#071E3D]/20 bg-white px-4 py-2.5 text-[12px] font-bold text-[#071E3D] shadow-sm transition-all hover:border-[#071E3D] hover:bg-[#071E3D] hover:text-white disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400"
-                  >
-                    <span className="flex items-center justify-center gap-2">
-                      {refreshing ? (
-                        <Loader2
-                          size={15}
-                          className="animate-spin"
-                        />
-                      ) : (
-                        <RefreshCcw
-                          size={15}
-                        />
-                      )}
-                      Refresh
-                    </span>
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 gap-4 p-5 md:grid-cols-3 md:p-6">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
               <StatCard
-                icon={
-                  <CalendarDays
-                    size={22}
-                  />
-                }
+                icon={<CalendarDays size={22} />}
                 label="Total Jadwal"
                 value={`${totalTersedia} Jadwal`}
                 tone="orange"
               />
-
               <StatCard
-                icon={
-                  <BadgeCheck
-                    size={22}
-                  />
-                }
+                icon={<BadgeCheck size={22} />}
                 label="Jadwal Dipilih"
                 value={`${totalDipilih} Dipilih`}
                 tone="green"
               />
-
               <StatCard
-                icon={
-                  <Clock
-                    size={22}
-                  />
-                }
+                icon={<Clock size={22} />}
                 label="Belum Dipilih"
                 value={`${totalBelumDipilih} Tersedia`}
                 tone="orange"
               />
             </div>
-          </section>
 
           {error && (
             <ErrorAlert
@@ -751,6 +649,12 @@ export default function JadwalAsesi() {
                           navigate={
                             navigate
                           }
+                          expanded={expandedScheduleId === item.id_jadwal}
+                          onToggle={() =>
+                            setExpandedScheduleId((previous) =>
+                              previous === item.id_jadwal ? null : item.id_jadwal
+                            )
+                          }
                         />
                       );
                     }
@@ -780,8 +684,9 @@ export default function JadwalAsesi() {
               }
             />
           )}
-        </div>
-      </main>
+          </div>
+        </main>
+      </div>
     </div>
   );
 }
@@ -797,248 +702,174 @@ function ScheduleCard({
   formatTanggal,
   pilihJadwal,
   navigate,
+  expanded,
+  onToggle,
 }) {
   const title =
     skema.judul_skema ||
     skema.nama_skema ||
     "Skema tidak tersedia";
 
-  const kodeSkema =
-    skema.kode_skema ||
-    "SKEMA";
-
-  const kegiatan =
-    item.nama_kegiatan ||
-    "Jadwal uji kompetensi";
-
-  const idJadwal =
-    item.id_jadwal;
-
-  const tanggal = `${formatTanggal(
-    item.tgl_awal
-  )} - ${formatTanggal(
-    item.tgl_akhir
-  )}`;
+  const kodeSkema = skema.kode_skema || "SKEMA";
+  const kegiatan = item.nama_kegiatan || "Jadwal uji kompetensi";
+  const idJadwal = item.id_jadwal;
+  const tanggal = `${formatTanggal(item.tgl_awal)} - ${formatTanggal(item.tgl_akhir)}`;
 
   return (
-    <article className="overflow-hidden rounded-xl border border-[#071E3D]/10 bg-white shadow-sm">
-      <div className="border-b border-[#071E3D]/10 px-5 py-5 md:px-6">
-        <div className="flex items-center gap-4">
-          <div className="flex w-11 shrink-0 items-center justify-center">
-            <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-[#CC6B27]/10 text-[#CC6B27]">
-              <BookOpen
-                size={21}
-              />
-            </div>
+    <article className="overflow-hidden rounded-xl border border-[#071E3D]/10 bg-white shadow-sm transition-colors">
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={expanded}
+        className={`flex w-full items-center gap-4 px-5 py-5 text-left transition-colors md:px-6 ${
+          expanded ? "bg-[#FAFAFA]" : "bg-white hover:bg-[#FAFAFA]"
+        }`}
+      >
+        <div className="flex w-11 shrink-0 items-center justify-center">
+          <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-[#CC6B27]/10 text-[#CC6B27]">
+            <BookOpen size={21} />
+          </div>
+        </div>
+
+        <div className="w-px self-stretch shrink-0 bg-[#071E3D]/10" />
+
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-[#CC6B27]">
+              {kodeSkema}
+            </span>
+            <span className="text-[#071E3D]/20">•</span>
+            {sudahDipilih ? (
+              <StatusBadge type="success" label="Dipilih" />
+            ) : (
+              <StatusBadge type="light" label="Tersedia" />
+            )}
           </div>
 
-          <div className="w-px self-stretch shrink-0 bg-[#071E3D]/10" />
+          <h3 className="mt-1.5 break-words text-[16px] font-black leading-snug text-[#071E3D] md:text-[18px]">
+            {title}
+          </h3>
+          <p className="mt-1 text-[12px] font-medium leading-relaxed text-[#182D4A]/70">
+            {kegiatan}
+          </p>
+        </div>
 
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-[#CC6B27]">
-                {kodeSkema}
+        <div className="hidden shrink-0 items-center gap-3 sm:flex">
+          <span className="inline-flex items-center gap-2 rounded-lg bg-white px-3 py-2 text-[10px] font-bold text-[#182D4A]/60">
+            <Tag size={13} className="text-[#CC6B27]" />
+            ID {idJadwal || "-"}
+          </span>
+        </div>
+
+        <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#071E3D]/10 text-[#071E3D] transition-all ${
+          expanded ? "rotate-180 bg-[#071E3D] text-white" : "bg-white"
+        }`}>
+          <ChevronDown size={18} />
+        </div>
+      </button>
+
+      {expanded && (
+        <div className="border-t border-[#071E3D]/10">
+          <div className="grid grid-cols-1 gap-3 p-5 md:grid-cols-2 xl:grid-cols-4 md:p-6">
+            <DetailItem
+              icon={<CalendarCheck size={18} />}
+              label="Tanggal"
+              value={tanggal}
+            />
+            <DetailItem
+              icon={<MapPin size={18} />}
+              label="Tempat Uji Kompetensi"
+              value={tuk.nama_tuk || tuk.nama || "-"}
+            />
+            <DetailItem
+              icon={<MonitorCheck size={18} />}
+              label="Pelaksanaan Uji"
+              value={item.pelaksanaan_uji || "-"}
+            />
+            <DetailItem
+              icon={<Users size={18} />}
+              label="Kuota"
+              value={`${item.kuota || 0} Peserta`}
+            />
+          </div>
+
+          <div className="border-t border-[#071E3D]/10 bg-[#FAFAFA] px-5 py-4 md:px-6">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-2 rounded-lg bg-white px-3 py-2 text-[10px] font-bold text-[#182D4A]/60">
+                <Tag size={13} className="text-[#CC6B27]" />
+                ID Jadwal: {idJadwal || "-"}
               </span>
 
-              <span className="text-[#071E3D]/20">
-                •
-              </span>
+              {idSkema && (
+                <span className="inline-flex items-center gap-2 rounded-lg bg-white px-3 py-2 text-[10px] font-bold text-[#182D4A]/60">
+                  <Tag size={13} className="text-[#CC6B27]" />
+                  ID Skema: {idSkema}
+                </span>
+              )}
 
-              {sudahDipilih ? (
-                <StatusBadge
-                  type="success"
-                  label="Dipilih"
-                />
-              ) : (
-                <StatusBadge
-                  type="light"
-                  label="Tersedia"
-                />
+              {sudahDipilih && (
+                <span className="inline-flex items-center gap-2 rounded-lg bg-white px-3 py-2 text-[10px] font-bold text-[#182D4A]/60">
+                  <Tag size={13} className="text-[#CC6B27]" />
+                  ID Peserta: {idPeserta || "-"}
+                </span>
               )}
             </div>
-
-            <h3 className="mt-1.5 text-[18px] font-black leading-snug text-[#071E3D] md:text-[20px]">
-              {title}
-            </h3>
-
-            <p className="mt-1.5 text-[12px] font-medium leading-relaxed text-[#182D4A]/70">
-              {kegiatan}
-            </p>
           </div>
 
-          <div className="hidden shrink-0 sm:block">
-            <span className="inline-flex items-center gap-2 rounded-lg bg-[#FAFAFA] px-3 py-2 text-[10px] font-bold text-[#182D4A]/60">
-              <Tag
-                size={13}
-                className="text-[#CC6B27]"
-              />
-              ID{" "}
-              {idJadwal ||
-                "-"}
-            </span>
-          </div>
-        </div>
-      </div>
+          <div className="border-t border-[#071E3D]/10 bg-white px-5 py-5 md:px-6">
+            <div className="mb-4">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-[#182D4A]/60">
+                Aksi Jadwal
+              </p>
+              <p className="mt-1 text-[13px] font-bold text-[#071E3D]">
+                {sudahDipilih
+                  ? "Jadwal ini sudah dipilih."
+                  : "Pilih jadwal untuk melanjutkan proses sertifikasi."}
+              </p>
+            </div>
 
-      <div className="grid grid-cols-1 gap-3 p-5 md:grid-cols-2 xl:grid-cols-4 md:p-6">
-        <DetailItem
-          icon={
-            <CalendarCheck
-              size={18}
-            />
-          }
-          label="Tanggal"
-          value={tanggal}
-        />
-
-        <DetailItem
-          icon={
-            <MapPin
-              size={18}
-            />
-          }
-          label="Tempat Uji Kompetensi"
-          value={
-            tuk.nama_tuk ||
-            tuk.nama ||
-            "-"
-          }
-        />
-
-        <DetailItem
-          icon={
-            <MonitorCheck
-              size={18}
-            />
-          }
-          label="Pelaksanaan Uji"
-          value={
-            item.pelaksanaan_uji ||
-            "-"
-          }
-        />
-
-        <DetailItem
-          icon={
-            <Users
-              size={18}
-            />
-          }
-          label="Kuota"
-          value={`${item.kuota || 0} Peserta`}
-        />
-      </div>
-
-      <div className="border-t border-[#071E3D]/10 bg-[#FAFAFA] px-5 py-4 md:px-6">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-2 rounded-lg bg-white px-3 py-2 text-[10px] font-bold text-[#182D4A]/60">
-            <Tag
-              size={13}
-              className="text-[#CC6B27]"
-            />
-            ID Jadwal:{" "}
-            {idJadwal ||
-              "-"}
-          </span>
-
-          {idSkema && (
-            <span className="inline-flex items-center gap-2 rounded-lg bg-white px-3 py-2 text-[10px] font-bold text-[#182D4A]/60">
-              <Tag
-                size={13}
-                className="text-[#CC6B27]"
-              />
-              ID Skema:{" "}
-              {idSkema}
-            </span>
-          )}
-
-          {sudahDipilih && (
-            <span className="inline-flex items-center gap-2 rounded-lg bg-white px-3 py-2 text-[10px] font-bold text-[#182D4A]/60">
-              <Tag
-                size={13}
-                className="text-[#CC6B27]"
-              />
-              ID Peserta:{" "}
-              {idPeserta ||
-                "-"}
-            </span>
-          )}
-        </div>
-      </div>
-
-      <div className="border-t border-[#071E3D]/10 bg-white px-5 py-5 md:px-6">
-        <div className="mb-4">
-          <p className="text-[10px] font-bold uppercase tracking-wider text-[#182D4A]/60">
-            Aksi Jadwal
-          </p>
-
-          <p className="mt-1 text-[13px] font-bold text-[#071E3D]">
-            {sudahDipilih
-              ? "Jadwal ini sudah dipilih."
-              : "Pilih jadwal untuk melanjutkan proses sertifikasi."}
-          </p>
-        </div>
-
-        {!sudahDipilih ? (
-          <button
-            type="button"
-            disabled={
-              sedangMemilih
-            }
-            onClick={() =>
-              pilihJadwal(
-                item.id_jadwal
-              )
-            }
-            className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#CC6B27] px-5 py-3 text-[12px] font-bold text-white shadow-sm transition-all hover:bg-[#071E3D] disabled:cursor-not-allowed disabled:bg-slate-300"
-          >
-            {sedangMemilih ? (
-              <>
-                <Loader2
-                  size={16}
-                  className="animate-spin"
-                />
-                Memilih Jadwal
-              </>
+            {!sudahDipilih ? (
+              <button
+                type="button"
+                disabled={sedangMemilih}
+                onClick={() => pilihJadwal(item.id_jadwal)}
+                className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#CC6B27] px-5 py-3 text-[12px] font-bold text-white shadow-sm transition-all hover:bg-[#071E3D] disabled:cursor-not-allowed disabled:bg-slate-300"
+              >
+                {sedangMemilih ? (
+                  <>
+                    <Loader2 size={16} className="animate-spin" />
+                    Memilih Jadwal
+                  </>
+                ) : (
+                  <>
+                    <ShieldCheck size={16} />
+                    Pilih Jadwal
+                  </>
+                )}
+              </button>
             ) : (
-              <>
-                <ShieldCheck
-                  size={16}
-                />
-                Pilih Jadwal
-              </>
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                <button
+                  type="button"
+                  disabled
+                  className="flex items-center justify-center gap-2 rounded-lg border border-green-200 bg-green-50 px-5 py-3 text-[12px] font-bold text-green-600"
+                >
+                  <CheckCircle size={16} />
+                  Sudah Dipilih
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigate("/asesi/jadwal-saya")}
+                  className="flex items-center justify-center gap-2 rounded-lg border border-[#071E3D]/20 bg-white px-5 py-3 text-[12px] font-bold text-[#071E3D] transition-all hover:border-[#071E3D] hover:bg-[#071E3D] hover:text-white"
+                >
+                  Lihat Jadwal Saya
+                  <ChevronRight size={16} />
+                </button>
+              </div>
             )}
-          </button>
-        ) : (
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-            <button
-              type="button"
-              disabled
-              className="flex items-center justify-center gap-2 rounded-lg border border-green-200 bg-green-50 px-5 py-3 text-[12px] font-bold text-green-600"
-            >
-              <CheckCircle
-                size={16}
-              />
-              Sudah Dipilih
-            </button>
-
-            <button
-              type="button"
-              onClick={() =>
-                navigate(
-                  "/asesi/jadwal-saya"
-                )
-              }
-              className="flex items-center justify-center gap-2 rounded-lg border border-[#071E3D]/20 bg-white px-5 py-3 text-[12px] font-bold text-[#071E3D] transition-all hover:border-[#071E3D] hover:bg-[#071E3D] hover:text-white"
-            >
-              Lihat Jadwal Saya
-              <ChevronRight
-                size={16}
-              />
-            </button>
           </div>
-        )}
-      </div>
+        </div>
+      )}
     </article>
   );
 }

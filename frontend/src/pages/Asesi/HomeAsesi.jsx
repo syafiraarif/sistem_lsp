@@ -1,319 +1,474 @@
-import React, { useState, useEffect } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import axios from "axios";
 import SidebarAsesi from "../../components/sidebar/SidebarAsesi";
+import AsesiNavbar from "../../components/navbar/AsesiNavbar";
+import api from "../../services/api";
 import {
-  User,
-  BookOpen,
-  ClipboardList,
-  KeyRound,
-  ChevronRight,
-  ShieldCheck,
-  FileText,
+  CalendarDays,
   CalendarCheck,
-  RefreshCcw,
-  Loader2,
+  Layers,
+  Clock3,
+  CreditCard,
+  ArrowRight,
+  BarChart3,
 } from "lucide-react";
 
-const API_BASE =
-  import.meta.env.VITE_API_BASE || "http://localhost:3000/api";
+const getRows = (response) => {
+  const data = response?.data?.data ?? response?.data;
+  return Array.isArray(data) ? data : Array.isArray(data?.rows) ? data.rows : [];
+};
 
-const api = axios.create({
-  baseURL: API_BASE,
-});
+const getSkemaId = (item) =>
+  item?.id_skema || item?.jadwal?.id_skema || item?.jadwal?.skema?.id_skema || null;
 
-api.interceptors.request.use((config) => {
-  const token = localStorage.getItem("token");
+const getSkemaName = (item) =>
+  item?.jadwal?.skema?.judul_skema ||
+  item?.jadwal?.skema?.nama_skema ||
+  item?.jadwal?.nama_skema ||
+  "Skema belum tersedia";
 
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
-  }
+const getStatusLabel = (status) => {
+  const labels = {
+    terdaftar: "Terdaftar",
+    pra_asesmen: "Pra Asesmen",
+    asesmen: "Dalam Asesmen",
+    kompeten: "Kompeten",
+    belum_kompeten: "Belum Kompeten",
+  };
+  return labels[String(status || "").toLowerCase()] || "Terdaftar";
+};
 
-  return config;
-});
+const getPaymentLabel = (status) => {
+  const normalized = String(status || "").trim().toLowerCase();
+  if (normalized === "paid") return "Lunas";
+  if (["pending", "menunggu_validasi"].includes(normalized)) return "Menunggu Validasi";
+  if (["ditolak", "rejected"].includes(normalized)) return "Ditolak";
+  if (normalized === "belum bayar") return "Belum Bayar";
+  return "Belum Diketahui";
+};
+
+const formatDate = (value) => {
+  if (!value) return "Tanggal belum tersedia";
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return "Tanggal belum tersedia";
+  return parsed.toLocaleDateString("id-ID", {
+    day: "2-digit",
+    month: "long",
+    year: "numeric",
+  });
+};
+
+const getDateValue = (value) => {
+  if (!value) return Number.MAX_SAFE_INTEGER;
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? Number.MAX_SAFE_INTEGER : parsed.getTime();
+};
 
 const HomeAsesi = () => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [profile, setProfile] = useState(null);
-  const [loading, setLoading] = useState(false);
+  const [jadwalList, setJadwalList] = useState([]);
+  const [availableSchedules, setAvailableSchedules] = useState([]);
+  const [paymentStatuses, setPaymentStatuses] = useState({});
+  const [loading, setLoading] = useState(true);
   const navigate = useNavigate();
 
-  const loadProfile = async () => {
-    try {
-      setLoading(true);
+  useEffect(() => {
+    let isMounted = true;
 
+    const loadDashboard = async () => {
       const token = localStorage.getItem("token");
-
       if (!token) {
-        navigate("/login");
+        navigate("/login", { replace: true });
         return;
       }
 
-      const res = await api.get("/asesi/profile");
-      setProfile(res.data?.data || null);
-    } catch (error) {
-      console.error("Gagal mengambil profile:", error);
-    } finally {
-      setLoading(false);
-    }
-  };
+      setLoading(true);
+      try {
+        const [profileResult, scheduleResult, availableScheduleResult] = await Promise.allSettled([
+          api.get("/asesi/profile"),
+          api.get("/asesi/jadwal-saya"),
+          api.get("/asesi/jadwal/tersedia"),
+        ]);
 
-  useEffect(() => {
-    loadProfile();
+        if (profileResult.status === "fulfilled") {
+          const profileData = profileResult.value?.data?.data || null;
+          if (isMounted) setProfile(profileData);
+        } else {
+          console.error("Gagal mengambil profil asesi:", profileResult.reason);
+        }
+
+        let schedules = [];
+        if (scheduleResult.status === "fulfilled") {
+          schedules = getRows(scheduleResult.value);
+          if (isMounted) setJadwalList(schedules);
+        } else {
+          console.error("Gagal mengambil jadwal asesi:", scheduleResult.reason);
+        }
+
+        if (availableScheduleResult.status === "fulfilled") {
+          const available = getRows(availableScheduleResult.value);
+          if (isMounted) setAvailableSchedules(available);
+        } else {
+          console.error("Gagal mengambil jadwal yang tersedia:", availableScheduleResult.reason);
+          if (isMounted) setAvailableSchedules([]);
+        }
+
+        const skemaIds = [...new Set(schedules.map(getSkemaId).filter(Boolean).map(String))];
+        if (skemaIds.length > 0) {
+          const paymentResults = await Promise.allSettled(
+            skemaIds.map((id) => api.get(`/asesi/pembayaran/${id}/status`))
+          );
+          const nextPayments = {};
+          paymentResults.forEach((result, index) => {
+            if (result.status === "fulfilled") {
+              const payload = result.value?.data?.data || {};
+              nextPayments[skemaIds[index]] = payload.status || "belum bayar";
+            }
+          });
+          if (isMounted) setPaymentStatuses(nextPayments);
+        } else if (isMounted) {
+          setPaymentStatuses({});
+        }
+      } catch (error) {
+        console.error("Gagal memuat dashboard asesi:", error);
+        if (error.response?.status === 401 || error.response?.status === 403) {
+          localStorage.removeItem("token");
+          localStorage.removeItem("role");
+          localStorage.removeItem("user");
+          navigate("/login", { replace: true });
+        }
+      } finally {
+        if (isMounted) setLoading(false);
+      }
+    };
+
+    loadDashboard();
+    return () => {
+      isMounted = false;
+    };
   }, [navigate]);
 
-  const displayName = profile?.nama_lengkap || "Asesi";
+  const skemaCount = useMemo(
+    () => new Set(jadwalList.map(getSkemaId).filter(Boolean).map(String)).size,
+    [jadwalList]
+  );
 
-  const cards = [
+  const counts = useMemo(() => {
+    const statusCounts = {
+      terdaftar: 0,
+      pra_asesmen: 0,
+      asesmen: 0,
+      kompeten: 0,
+      belum_kompeten: 0,
+    };
+
+    jadwalList.forEach((item) => {
+      const status = String(item.status_asesmen || "terdaftar").toLowerCase();
+      if (Object.prototype.hasOwnProperty.call(statusCounts, status)) {
+        statusCounts[status] += 1;
+      } else {
+        statusCounts.terdaftar += 1;
+      }
+    });
+
+    return statusCounts;
+  }, [jadwalList]);
+
+  const paymentSummary = useMemo(() => {
+    const values = Object.values(paymentStatuses).map((status) => String(status).toLowerCase());
+    return {
+      paid: values.filter((status) => status === "paid").length,
+      waiting: values.filter((status) => ["pending", "menunggu_validasi"].includes(status)).length,
+      rejected: values.filter((status) => ["ditolak", "rejected"].includes(status)).length,
+      unpaid: values.filter((status) => status === "belum bayar").length,
+    };
+  }, [paymentStatuses]);
+
+  const sortedSchedules = useMemo(() => {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const sorted = [...jadwalList].sort((a, b) =>
+      getDateValue(a.jadwal?.tgl_awal) - getDateValue(b.jadwal?.tgl_awal)
+    );
+    const upcoming = sorted.filter((item) => getDateValue(item.jadwal?.tgl_awal) >= today.getTime());
+    return (upcoming.length > 0 ? upcoming : sorted.slice().reverse()).slice(0, 4);
+  }, [jadwalList]);
+
+  const statCards = [
     {
-      icon: <User size={20} />,
-      title: "Profile",
-      desc: "Lihat dan lengkapi data pribadi asesi.",
-      path: "/asesi/profile",
+      icon: <Layers size={22} />,
+      label: "Skema Diikuti",
+      value: `${skemaCount} Skema`,
+      tone: "orange",
     },
     {
-      icon: <BookOpen size={20} />,
-      title: "Skema Sertifikasi",
-      desc: "Pilih jadwal dan skema sertifikasi yang tersedia.",
-      path: "/asesi/jadwal",
+      icon: <CalendarDays size={22} />,
+      label: "Jadwal Terdaftar",
+      value: `${jadwalList.length} Jadwal`,
+      tone: "navy",
     },
     {
-      icon: <ClipboardList size={20} />,
-      title: "Asesmen",
-      desc: "Pantau proses APL01, APL02, dan asesmen.",
-      path: "/asesi/jadwal-saya",
+      icon: <Clock3 size={22} />,
+      label: "Asesmen Berjalan",
+      value: `${counts.terdaftar + counts.pra_asesmen + counts.asesmen} Proses`,
+      tone: "blue",
     },
     {
-      icon: <KeyRound size={20} />,
-      title: "Ubah Password",
-      desc: "Perbarui password akun Anda secara aman.",
-      path: "/asesi/ubah-password",
+      icon: <CalendarCheck size={22} />,
+      label: "Jadwal Tersedia",
+      value: `${availableSchedules.length} Jadwal`,
+      tone: "green",
     },
   ];
 
+  const assessmentStatus = [
+    { key: "terdaftar", label: "Terdaftar", value: counts.terdaftar, color: "bg-slate-400" },
+    { key: "pra_asesmen", label: "Pra Asesmen", value: counts.pra_asesmen, color: "bg-blue-500" },
+    { key: "asesmen", label: "Dalam Asesmen", value: counts.asesmen, color: "bg-[#CC6B27]" },
+    { key: "kompeten", label: "Kompeten", value: counts.kompeten, color: "bg-green-500" },
+    { key: "belum_kompeten", label: "Belum Kompeten", value: counts.belum_kompeten, color: "bg-red-500" },
+  ];
+  const maxStatusCount = Math.max(1, ...assessmentStatus.map((item) => item.value));
+
+  if (loading) {
+    return (
+      <div className="flex min-h-screen bg-[#FAFAFA]">
+        <SidebarAsesi isOpen={sidebarOpen} setIsOpen={setSidebarOpen} />
+        <main className="flex min-h-screen flex-1 items-center justify-center p-6">
+          <div className="flex flex-col items-center gap-3">
+            <div className="h-11 w-11 animate-spin rounded-full border-4 border-[#071E3D]/10 border-t-[#CC6B27]" />
+            <p className="text-[13px] font-bold text-[#071E3D]">Memuat Dashboard Asesi...</p>
+          </div>
+        </main>
+      </div>
+    );
+  }
+
   return (
     <div className="flex min-h-screen bg-[#FAFAFA]">
-      <SidebarAsesi
-        isOpen={sidebarOpen}
-        setIsOpen={setSidebarOpen}
-      />
+      <SidebarAsesi isOpen={sidebarOpen} setIsOpen={setSidebarOpen} />
 
-      <main className="flex-1 overflow-x-hidden p-4 md:p-6 lg:p-8">
-        <div className="mx-auto w-full max-w-[1500px] space-y-5">
-          <section className="overflow-hidden rounded-xl border border-[#071E3D]/10 bg-white shadow-sm">
-            <div className="border-b border-[#071E3D]/10 px-5 py-5 md:px-6">
-              <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+      <main className="min-w-0 flex-1 overflow-x-hidden">
+        <AsesiNavbar profile={profile} fetchProfile={false} />
+        <div className="mx-auto flex w-full max-w-[1600px] flex-col gap-6 px-4 pb-8 pt-4 md:px-6 lg:px-8">
+          {/* KARTU STATISTIK */}
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            {statCards.map((card) => (
+              <StatCard key={card.label} {...card} />
+            ))}
+          </div>
+
+          {/* PANEL DATA UTAMA */}
+          <div className="grid min-w-0 grid-cols-1 gap-6 xl:grid-cols-2">
+            <section className="min-w-0 overflow-hidden rounded-xl border border-[#071E3D]/10 bg-white shadow-sm">
+              <PanelHeader icon={<CalendarCheck size={18} />} title="Jadwal Sertifikasi Saya" />
+              <div className="space-y-3 p-5 md:p-6">
+                {sortedSchedules.length === 0 ? (
+                  <EmptyState
+                    icon={<CalendarDays size={28} />}
+                    title="Belum Ada Jadwal Sertifikasi"
+                    description="Pilih skema dan jadwal sertifikasi terlebih dahulu untuk melihat informasi pelaksanaan di sini."
+                    actionLabel="Cari Skema Sertifikasi"
+                    onAction={() => navigate("/asesi/jadwal")}
+                  />
+                ) : (
+                  <>
+                    {sortedSchedules.map((item) => {
+                      const jadwal = item.jadwal || {};
+                      const skemaId = getSkemaId(item);
+                      const paymentStatus = paymentStatuses[String(skemaId)] || "belum diketahui";
+                      const assessmentStatusLabel = getStatusLabel(item.status_asesmen);
+                      return (
+                        <button
+                          key={item.id_peserta || `${jadwal.id_jadwal}-${skemaId}`}
+                          type="button"
+                          onClick={() => navigate("/asesi/jadwal-saya")}
+                          className="group w-full rounded-xl border border-[#071E3D]/10 bg-[#FAFAFA] p-4 text-left transition-colors hover:border-[#CC6B27]/30 hover:bg-[#CC6B27]/5"
+                        >
+                          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                            <div className="min-w-0 flex-1">
+                              <p className="truncate text-[13px] font-black text-[#071E3D]">
+                                {jadwal.nama_kegiatan || "Uji Kompetensi"}
+                              </p>
+                              <p className="mt-1 truncate text-[11px] font-semibold text-[#182D4A]/65">
+                                {getSkemaName(item)}
+                              </p>
+                              <div className="mt-3 flex flex-wrap items-center gap-2 text-[11px] font-medium text-[#182D4A]/70">
+                                <span className="inline-flex items-center gap-1.5 rounded-md border border-[#071E3D]/10 bg-white px-2.5 py-1.5">
+                                  <CalendarDays size={13} className="text-[#CC6B27]" />
+                                  {formatDate(jadwal.tgl_awal)}
+                                  {jadwal.tgl_akhir && ` - ${formatDate(jadwal.tgl_akhir)}`}
+                                </span>
+                                {jadwal.tuk?.nama_tuk && (
+                                  <span className="inline-flex items-center rounded-md border border-[#071E3D]/10 bg-white px-2.5 py-1.5">
+                                    {jadwal.tuk.nama_tuk}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                            <ArrowRight size={17} className="mt-1 shrink-0 text-[#071E3D]/30 transition-transform group-hover:translate-x-1 group-hover:text-[#CC6B27]" />
+                          </div>
+                          <div className="mt-3 flex flex-wrap gap-2 border-t border-[#071E3D]/5 pt-3">
+                            <StatusBadge status={item.status_asesmen || "terdaftar"} label={assessmentStatusLabel} />
+                            <PaymentBadge status={paymentStatus} />
+                          </div>
+                        </button>
+                      );
+                    })}
+                    <button
+                      type="button"
+                      onClick={() => navigate("/asesi/jadwal-saya")}
+                      className="inline-flex items-center gap-2 pt-1 text-[12px] font-bold text-[#CC6B27] transition-colors hover:text-[#a8561f]"
+                    >
+                      Lihat Semua Jadwal <ArrowRight size={14} />
+                    </button>
+                  </>
+                )}
+              </div>
+            </section>
+
+            <section className="min-w-0 overflow-hidden rounded-xl border border-[#071E3D]/10 bg-white shadow-sm">
+              <PanelHeader icon={<BarChart3 size={18} />} title="Ringkasan Perkembangan Asesmen" />
+              <div className="flex flex-col gap-5 p-5 md:p-6">
                 <div>
-                  <h1 className="text-[24px] font-black text-[#071E3D] md:text-[28px]">
-                    Dashboard {displayName}
-                  </h1>
-
-                  <p className="mt-1 text-[13px] font-medium text-[#182D4A]/70">
-                    Kelola profile, skema sertifikasi, asesmen, dan aktivitas
-                    Anda melalui dashboard asesi.
-                  </p>
+                  <div className="mb-3 flex items-center justify-between gap-3">
+                    <h3 className="text-[12px] font-black uppercase tracking-wider text-[#071E3D]">Status Proses</h3>
+                    <span className="text-[11px] font-semibold text-[#182D4A]/55">{jadwalList.length} jadwal</span>
+                  </div>
+                  <div className="space-y-4">
+                    {assessmentStatus.map((item) => (
+                      <div key={item.key}>
+                        <div className="mb-1.5 flex items-center justify-between gap-3 text-[12px]">
+                          <span className="font-semibold text-[#182D4A]">{item.label}</span>
+                          <span className="font-black text-[#071E3D]">{item.value}</span>
+                        </div>
+                        <div className="h-2.5 w-full overflow-hidden rounded-full bg-[#071E3D]/8">
+                          <div
+                            className={`h-full rounded-full transition-all duration-500 ${item.color}`}
+                            style={{ width: `${(item.value / maxStatusCount) * 100}%` }}
+                          />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={loadProfile}
-                  disabled={loading}
-                  className="rounded-lg border border-[#071E3D]/20 bg-white px-4 py-2.5 text-[12px] font-bold text-[#071E3D] shadow-sm transition-all hover:border-[#071E3D] hover:bg-[#071E3D] hover:text-white disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400"
-                >
-                  <span className="flex items-center justify-center gap-2">
-                    {loading ? (
-                      <Loader2
-                        size={15}
-                        className="animate-spin"
-                      />
-                    ) : (
-                      <RefreshCcw size={15} />
-                    )}
-                    Refresh
-                  </span>
-                </button>
+                <div className="border-t border-[#071E3D]/10 pt-4">
+                  <div className="mb-3 flex items-center justify-between">
+                    <h3 className="text-[12px] font-black uppercase tracking-wider text-[#071E3D]">Ringkasan Pembayaran</h3>
+                    <CreditCard size={17} className="text-[#CC6B27]" />
+                  </div>
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                    <PaymentSummary label="Lunas" value={paymentSummary.paid} tone="green" />
+                    <PaymentSummary label="Menunggu" value={paymentSummary.waiting} tone="orange" />
+                    <PaymentSummary label="Belum Bayar" value={paymentSummary.unpaid} tone="navy" />
+                    <PaymentSummary label="Ditolak" value={paymentSummary.rejected} tone="red" />
+                  </div>
+                </div>
               </div>
-            </div>
+            </section>
+          </div>
 
-            <div className="grid grid-cols-1 gap-4 p-5 md:grid-cols-3 md:p-6">
-              <MiniStat
-                icon={<FileText size={22} />}
-                label="APL01 & APL02"
-                value="Form Asesmen"
-              />
-
-              <MiniStat
-                icon={<CalendarCheck size={22} />}
-                label="Jadwal"
-                value="Pantau Sertifikasi"
-              />
-
-              <MiniStat
-                icon={<ShieldCheck size={22} />}
-                label="Keamanan"
-                value="Akun Terproteksi"
-              />
-            </div>
-          </section>
-
-          <section className="overflow-hidden rounded-xl border border-[#071E3D]/10 bg-white shadow-sm">
-            <div className="border-b-4 border-[#CC6B27] bg-[#071E3D] px-5 py-3.5 md:px-6">
-              <h2 className="flex items-center gap-2 text-[12px] font-bold uppercase tracking-wider text-white">
-                <ClipboardList
-                  size={17}
-                  className="text-[#CC6B27]"
-                />
-                Menu Utama
-              </h2>
-            </div>
-
-            <div className="p-5 md:p-6">
-              <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
-                {cards.map((item) => (
-                  <MenuCard
-                    key={item.title}
-                    icon={item.icon}
-                    title={item.title}
-                    desc={item.desc}
-                    onClick={() => navigate(item.path)}
-                  />
-                ))}
-              </div>
-            </div>
-          </section>
-
-          <section className="overflow-hidden rounded-xl border border-[#071E3D]/10 bg-white shadow-sm">
-            <div className="flex flex-col gap-3 border-b border-[#071E3D]/10 px-5 py-4 md:flex-row md:items-center md:justify-between md:px-6">
-              <div>
-                <h2 className="flex items-center gap-2 text-[16px] font-bold text-[#071E3D]">
-                  <ShieldCheck
-                    size={18}
-                    className="text-[#CC6B27]"
-                  />
-                  Informasi Asesi
-                </h2>
-
-                <p className="mt-1 text-[12px] font-medium text-[#182D4A]/60">
-                  Informasi singkat akun dan proses sertifikasi Anda.
-                </p>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => navigate("/asesi/profile")}
-                className="rounded-lg border border-[#CC6B27]/40 bg-white px-4 py-2.5 text-[12px] font-bold text-[#CC6B27] transition-all hover:border-[#CC6B27] hover:bg-[#CC6B27] hover:text-white"
-              >
-                Kelola Profile
-              </button>
-            </div>
-
-            <div className="grid grid-cols-1 gap-3 p-5 md:grid-cols-3 md:p-6">
-              <InfoCard
-                icon={<User size={20} />}
-                label="Nama Asesi"
-                value={displayName}
-              />
-
-              <InfoCard
-                icon={<BookOpen size={20} />}
-                label="Skema"
-                value="Pilih Skema"
-              />
-
-              <InfoCard
-                icon={<CalendarCheck size={20} />}
-                label="Asesmen"
-                value="Pantau Asesmen"
-              />
-            </div>
-          </section>
         </div>
       </main>
     </div>
   );
 };
 
-const MiniStat = ({ icon, label, value }) => {
+const StatCard = ({ icon, label, value, tone = "orange" }) => {
+  const tones = {
+    navy: "bg-[#071E3D]/10 text-[#071E3D]",
+    orange: "bg-[#CC6B27]/10 text-[#CC6B27]",
+    green: "bg-green-50 text-green-600",
+    red: "bg-red-50 text-red-500",
+    blue: "bg-blue-50 text-blue-600",
+  };
+
   return (
-    <div className="flex items-center gap-4 rounded-xl border border-[#071E3D]/10 bg-white p-5 shadow-sm">
-      <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-[#CC6B27]/10 text-[#CC6B27]">
+    <div className="flex min-w-0 items-center gap-4 rounded-xl border border-[#071E3D]/10 bg-white p-5 shadow-sm">
+      <div className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-lg ${tones[tone] || tones.orange}`}>
         {icon}
       </div>
-
       <div className="min-w-0">
-        <p className="text-[10px] font-bold uppercase tracking-widest text-[#182D4A]/60">
-          {label}
-        </p>
-
-        <p className="mt-1 truncate text-[19px] font-black text-[#071E3D]">
-          {value}
-        </p>
+        <p className="truncate text-[11px] font-bold uppercase tracking-widest text-[#182D4A]/60">{label}</p>
+        <p className="mt-1 break-words text-[19px] font-black leading-tight text-[#071E3D]">{value}</p>
       </div>
     </div>
   );
 };
 
-const MenuCard = ({
-  icon,
-  title,
-  desc,
-  onClick,
-}) => {
+const PanelHeader = ({ icon, title }) => (
+  <div className="flex items-center gap-2 border-b-4 border-[#CC6B27] bg-[#071E3D] px-5 py-4 md:px-6">
+    <span className="text-[#CC6B27]">{icon}</span>
+    <h2 className="text-[13px] font-bold uppercase tracking-wider text-[#FAFAFA]">{title}</h2>
+  </div>
+);
+
+const StatusBadge = ({ status, label }) => {
+  const styles = {
+    terdaftar: "border-slate-200 bg-slate-50 text-slate-600",
+    pra_asesmen: "border-blue-200 bg-blue-50 text-blue-700",
+    asesmen: "border-orange-200 bg-orange-50 text-[#CC6B27]",
+    kompeten: "border-green-200 bg-green-50 text-green-700",
+    belum_kompeten: "border-red-200 bg-red-50 text-red-600",
+  };
+  const key = String(status || "terdaftar").toLowerCase();
   return (
+    <span className={`inline-flex rounded-md border px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide ${styles[key] || styles.terdaftar}`}>
+      {label || getStatusLabel(key)}
+    </span>
+  );
+};
+
+const PaymentBadge = ({ status }) => {
+  const normalized = String(status || "").toLowerCase();
+  const styles = {
+    paid: "border-green-200 bg-green-50 text-green-700",
+    pending: "border-orange-200 bg-orange-50 text-[#CC6B27]",
+    menunggu_validasi: "border-orange-200 bg-orange-50 text-[#CC6B27]",
+    "belum bayar": "border-slate-200 bg-white text-slate-600",
+    ditolak: "border-red-200 bg-red-50 text-red-600",
+    rejected: "border-red-200 bg-red-50 text-red-600",
+  };
+  const label = getPaymentLabel(status);
+  return (
+    <span className={`inline-flex rounded-md border px-2.5 py-1 text-[10px] font-bold ${styles[normalized] || "border-slate-200 bg-white text-slate-500"}`}>
+      Pembayaran: {label}
+    </span>
+  );
+};
+
+const PaymentSummary = ({ label, value, tone }) => {
+  const tones = {
+    green: "border-green-200 bg-green-50/70 text-green-700",
+    orange: "border-orange-200 bg-orange-50/70 text-[#CC6B27]",
+    navy: "border-[#071E3D]/10 bg-[#FAFAFA] text-[#071E3D]",
+    red: "border-red-200 bg-red-50/70 text-red-600",
+  };
+  return (
+    <div className={`rounded-lg border px-3 py-2.5 ${tones[tone]}`}>
+      <p className="text-[10px] font-bold uppercase tracking-wide opacity-75">{label}</p>
+      <p className="mt-1 text-xl font-black">{value}</p>
+    </div>
+  );
+};
+
+const EmptyState = ({ icon, title, description, actionLabel, onAction }) => (
+  <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-[#071E3D]/15 bg-[#FAFAFA] px-5 py-10 text-center">
+    <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-[#CC6B27]/10 text-[#CC6B27]">
+      {icon}
+    </div>
+    <h3 className="text-[14px] font-bold text-[#071E3D]">{title}</h3>
+    <p className="mt-1 max-w-sm text-[12px] font-medium leading-relaxed text-[#182D4A]/60">{description}</p>
     <button
       type="button"
-      onClick={onClick}
-      className="group w-full rounded-lg border border-[#071E3D]/10 bg-[#FAFAFA] p-4 text-left transition-all hover:border-[#CC6B27]/40 hover:bg-[#CC6B27]/5"
+      onClick={onAction}
+      className="mt-4 inline-flex items-center gap-2 rounded-lg bg-[#CC6B27] px-4 py-2.5 text-[11px] font-bold text-white transition-colors hover:bg-[#a8561f]"
     >
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#CC6B27]/10 text-[#CC6B27]">
-          {icon}
-        </div>
-
-        <ChevronRight
-          size={16}
-          className="mt-1 text-[#071E3D]/25 transition-transform group-hover:translate-x-1 group-hover:text-[#CC6B27]"
-        />
-      </div>
-
-      <h3 className="mt-3 text-[13px] font-bold text-[#071E3D]">
-        {title}
-      </h3>
-
-      <p className="mt-1.5 min-h-[42px] text-[11px] font-medium leading-relaxed text-[#182D4A]/65">
-        {desc}
-      </p>
-
-      <div className="mt-3 flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-[#CC6B27]">
-        Buka Menu
-        <ChevronRight size={13} />
-      </div>
+      {actionLabel} <ArrowRight size={14} />
     </button>
-  );
-};
-
-const InfoCard = ({
-  icon,
-  label,
-  value,
-}) => {
-  return (
-    <div className="flex items-center gap-4 rounded-lg border border-[#071E3D]/10 bg-[#FAFAFA] p-4">
-      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#CC6B27]/10 text-[#CC6B27]">
-        {icon}
-      </div>
-
-      <div className="min-w-0">
-        <p className="text-[10px] font-bold uppercase tracking-widest text-[#182D4A]/60">
-          {label}
-        </p>
-
-        <p className="mt-1 truncate text-[13px] font-bold text-[#071E3D]">
-          {value}
-        </p>
-      </div>
-    </div>
-  );
-};
+  </div>
+);
 
 export default HomeAsesi;

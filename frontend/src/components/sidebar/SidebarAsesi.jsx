@@ -1,4 +1,3 @@
-// frontend/src/components/sidebar/SidebarAsesi.jsx
 import React, { useState, useEffect, useMemo } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import axios from "axios";
@@ -13,6 +12,7 @@ import {
   X,
   AlertTriangle,
   Pin,
+  Landmark,
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 
@@ -31,7 +31,6 @@ api.interceptors.request.use((config) => {
 
 const SidebarAsesi = ({ isOpen = false, setIsOpen = () => {} }) => {
   const [isHovered, setIsHovered] = useState(false);
-  const [profile, setProfile] = useState(null);
   const [showLogoutModal, setShowLogoutModal] = useState(false);
   const [isPinned, setIsPinned] = useState(() => {
     return localStorage.getItem("sidebarAsesiPinned") === "true";
@@ -69,30 +68,13 @@ const SidebarAsesi = ({ isOpen = false, setIsOpen = () => {} }) => {
     return () => clearInterval(heartbeatInterval);
   }, [navigate]);
 
-  useEffect(() => {
-    const loadProfileName = async () => {
-      try {
-        const token = localStorage.getItem("token");
-        if (!token) return;
-        const res = await api.get("/asesi/profile");
-        const profileData = res.data?.data || null;
-        setProfile(profileData);
-      } catch (error) {
-        console.error("Gagal mengambil nama profile asesi:", error);
-      }
-    };
-    loadProfileName();
-  }, []);
-
   const isExpanded = isOpen || isHovered || isPinned;
-  const displayName = profile?.nama_lengkap || "Asesi";
-  const displayNik = profile?.nik || profile?.no_ktp || "-";
 
   const menus = useMemo(
     () => [
       {
         id: "home",
-        name: "Home",
+        name: "Home / Dashboard",
         path: "/asesi",
         icon: <Home size={21} />,
       },
@@ -220,8 +202,6 @@ const SidebarAsesi = ({ isOpen = false, setIsOpen = () => {} }) => {
                 isActive={isActive}
                 handleClick={handleClick}
                 handleLogout={() => setShowLogoutModal(true)}
-                displayName={displayName}
-                displayNik={displayNik}
                 isExpanded={true}
                 onClose={() => setIsOpen(false)}
                 isPinned={false}
@@ -233,6 +213,7 @@ const SidebarAsesi = ({ isOpen = false, setIsOpen = () => {} }) => {
         )}
       </AnimatePresence>
 
+      {/* Desktop Sidebar */}
       <aside
         onMouseEnter={() => setIsHovered(true)}
         onMouseLeave={() => setIsHovered(false)}
@@ -245,8 +226,6 @@ const SidebarAsesi = ({ isOpen = false, setIsOpen = () => {} }) => {
           isActive={isActive}
           handleClick={handleClick}
           handleLogout={() => setShowLogoutModal(true)}
-          displayName={displayName}
-          displayNik={displayNik}
           isExpanded={isExpanded}
           isPinned={isPinned}
           togglePin={togglePin}
@@ -313,70 +292,61 @@ const SidebarContent = ({
   isActive,
   handleClick,
   handleLogout,
-  displayName,
-  displayNik,
   isExpanded,
   onClose,
   isPinned,
   togglePin,
   isMobile = false,
 }) => {
-  const initialName = displayName?.charAt(0)?.toUpperCase() || "A";
-  
   return (
     <>
-      <div className="h-[120px] shrink-0 border-b border-[#071E3D]/10">
-        <div className="flex h-full items-center">
-          <button
-            type="button"
-            onClick={togglePin}
-            title={isPinned ? "Buka Kunci Sidebar" : "Kunci Sidebar"}
-            className="group flex h-full w-24 shrink-0 cursor-pointer items-center justify-center"
-          >
-            <div
-              className={`relative flex h-14 w-14 items-center justify-center rounded-xl bg-[#071E3D] text-xl font-black text-white transition-all duration-300 ${
-                isPinned ? "scale-95 ring-2 ring-[#CC6B27]/40" : "group-hover:scale-105"
-              }`}
-            >
-              {initialName}
-              {isPinned && (
-                <div className="absolute -right-1.5 -top-1.5 rounded-full bg-[#CC6B27] p-1 text-white">
-                  <Pin size={10} className="fill-current" />
-                </div>
-              )}
-            </div>
-          </button>
-          
+      {/* HEADER LOGO - disamakan dengan Sidebar Admin */}
+      <div className="flex h-[100px] shrink-0 items-center border-b border-[#071E3D]/10">
+        <button
+          type="button"
+          onClick={togglePin}
+          title={isPinned ? "Buka Kunci Sidebar" : "Kunci Sidebar"}
+          className="group flex h-full w-24 shrink-0 cursor-pointer items-center justify-center"
+        >
           <div
-            className={`min-w-0 overflow-hidden whitespace-nowrap transition-opacity duration-150 ${
-              isExpanded ? "opacity-100" : "opacity-0"
+            className={`relative flex h-12 w-12 items-center justify-center rounded-xl border-2 border-[#CC6B27]/50 bg-[#071E3D] text-white transition-all duration-300 ${
+              isPinned ? "scale-95 ring-2 ring-[#CC6B27]/30" : "group-hover:scale-105"
             }`}
           >
-            <h1 className="max-w-[190px] truncate text-xl font-black uppercase leading-tight text-[#071E3D]">
-              {displayName}
-            </h1>
-            <p className="mt-1 max-w-[190px] truncate text-[10px] font-black uppercase tracking-wider text-[#CC6B27]">
-              {displayNik}
-            </p>
-            <p className="mt-0.5 text-[9px] font-bold uppercase tracking-widest text-[#182D4A]/50">
-              Dashboard Asesi
-            </p>
+            <Landmark size={23} strokeWidth={2.2} />
+            <span className="absolute -right-1.5 -top-1.5 flex h-4 w-4 items-center justify-center rounded-full border border-white bg-[#CC6B27] text-[9px] font-black text-white">
+              {isPinned ? <Pin size={9} className="fill-current" /> : "+"}
+            </span>
           </div>
-          
-          {isMobile && (
-            <button
-              type="button"
-              onClick={onClose}
-              className="ml-auto mr-5 rounded-lg p-2 text-slate-400 transition-colors hover:bg-slate-100"
-              aria-label="Tutup sidebar"
-            >
-              <X size={20} />
-            </button>
-          )}
+        </button>
+
+        <div
+          className={`overflow-hidden whitespace-nowrap transition-opacity duration-150 ${
+            isExpanded ? "opacity-100" : "opacity-0"
+          }`}
+        >
+          <h1 className="max-w-[190px] truncate text-xl font-black uppercase leading-tight text-[#071E3D]">
+            S.I.LSP
+          </h1>
+          <p className="mt-0.5 text-[10px] font-black uppercase tracking-widest text-[#CC6B27]">
+            Dashboard Asesi
+          </p>
         </div>
+
+        {isMobile && (
+          <button
+            type="button"
+            onClick={onClose}
+            className="ml-auto mr-5 rounded-lg p-2 text-slate-400 transition-colors hover:bg-slate-100"
+            aria-label="Tutup sidebar"
+          >
+            <X size={20} />
+          </button>
+        )}
       </div>
-      
-      <nav className="flex-1 overflow-y-auto py-4">
+
+      {/* NAVIGATION MENUS */}
+      <nav className="flex-1 overflow-y-auto overflow-x-hidden py-4">
         <div className="space-y-1">
           {menus.map((item) => {
             const active = isActive(item.path);
@@ -419,7 +389,8 @@ const SidebarContent = ({
           })}
         </div>
       </nav>
-      
+
+      {/* FOOTER LOGOUT */}
       <div className="flex h-24 shrink-0 items-center border-t border-[#071E3D]/10 bg-[#FAFAFA]">
         <div className="flex h-full w-24 shrink-0 items-center justify-center">
           <button
