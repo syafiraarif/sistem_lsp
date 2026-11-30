@@ -1,10 +1,8 @@
-// frontend/src/components/sidebar/SidebarTuk.jsx
 import React, { useState, useEffect, useRef } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import {
   FaHome,
   FaCalendarAlt,
-  FaUser,
   FaKey,
   FaBuilding,
   FaSignOutAlt,
@@ -17,7 +15,7 @@ const SidebarTUK = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const sidebarContentRef = useRef(null);
-  
+
   const [isOpen, setIsOpen] = useState(false);
   const [isHovered, setIsHovered] = useState(false);
   const [showLogoutModal, setShowLogoutModal] = useState(false);
@@ -49,7 +47,7 @@ const SidebarTUK = () => {
   }, []);
 
   const isExpanded = isOpen || isHovered || isPinned;
-  
+
   const displayName =
     userData?.nama_tuk ||
     userData?.username ||
@@ -152,7 +150,7 @@ const SidebarTUK = () => {
           displayName={displayName}
         />
       </aside>
-      
+
       {/* Spacer for layout */}
       <div
         className={`hidden lg:block shrink-0 pointer-events-none transition-[width] duration-200 ease-linear ${
@@ -210,6 +208,7 @@ const SidebarTUK = () => {
 };
 
 const SidebarContent = ({
+  location,
   isActive,
   handleNav,
   handleLogout,
@@ -287,13 +286,6 @@ const SidebarContent = ({
             label="Jadwal Uji Kompetensi"
             active={isActive("/tuk/jadwal")}
             onClick={() => handleNav("/tuk/jadwal")}
-            isExpanded={isExpanded}
-          />
-          <NavItem
-            icon={<FaUser />}
-            label="Profile TUK"
-            active={isActive("/tuk/profile")}
-            onClick={() => handleNav("/tuk/profile")}
             isExpanded={isExpanded}
           />
           <NavItem

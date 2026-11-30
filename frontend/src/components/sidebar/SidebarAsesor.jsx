@@ -2,7 +2,6 @@ import React, { useState, useEffect, useMemo } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import {
   Home,
-  User,
   CalendarDays,
   ShieldCheck,
   ClipboardCheck,
@@ -88,6 +87,7 @@ const SidebarAsesor = ({ isOpen, setIsOpen }) => {
     userData?.NIK ||
     "-";
 
+  // Menu Profile dihapus dari sidebar; akses dilakukan melalui AsesorNavbar
   const menus = useMemo(
     () => [
       {
@@ -95,12 +95,6 @@ const SidebarAsesor = ({ isOpen, setIsOpen }) => {
         name: "Home",
         path: "/asesor",
         icon: <Home size={21} />,
-      },
-      {
-        id: "profile",
-        name: "Profile",
-        path: "/asesor/profile",
-        icon: <User size={21} />,
       },
       {
         id: "jadwal-uji-kompetensi",
@@ -150,15 +144,24 @@ const SidebarAsesor = ({ isOpen, setIsOpen }) => {
     }
 
     if (path === "/asesor/jadwal-saya") {
-      return currentPath === "/asesor/jadwal-saya" || currentPath.startsWith("/asesor/jadwal-saya/");
+      return (
+        currentPath === "/asesor/jadwal-saya" ||
+        currentPath.startsWith("/asesor/jadwal-saya/")
+      );
     }
 
     if (path === "/asesor/verifikasi-tuk") {
-      return currentPath === "/asesor/verifikasi-tuk" || currentPath.startsWith("/asesor/verifikasi-tuk/");
+      return (
+        currentPath === "/asesor/verifikasi-tuk" ||
+        currentPath.startsWith("/asesor/verifikasi-tuk/")
+      );
     }
 
     if (path === "/asesor/skema") {
-      return currentPath === "/asesor/skema" || currentPath.startsWith("/asesor/skema/");
+      return (
+        currentPath === "/asesor/skema" ||
+        currentPath.startsWith("/asesor/skema/")
+      );
     }
 
     if (path === "/asesor/komite-teknis") {
@@ -166,11 +169,18 @@ const SidebarAsesor = ({ isOpen, setIsOpen }) => {
     }
 
     if (path === "/asesor/mkva") {
-      return currentPath === "/asesor/mkva" || currentPath.startsWith("/asesor/mkva/");
+      return (
+        currentPath === "/asesor/mkva" ||
+        currentPath.startsWith("/asesor/mkva/")
+      );
     }
 
     if (path === "/asesor/ubah-password") {
-      return currentPath === "/asesor/ubah-password" || currentPath.startsWith("/asesor/ubah-password/");
+      return (
+        currentPath === "/asesor/ubah-password" ||
+        currentPath === "/asesor/ubah-sandi" ||
+        currentPath.startsWith("/asesor/ubah-password/")
+      );
     }
 
     return currentPath === path || currentPath.startsWith(`${path}/`);

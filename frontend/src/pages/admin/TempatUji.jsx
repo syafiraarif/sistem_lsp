@@ -548,8 +548,8 @@ const TempatUji = () => {
           </div>
         </div>
 
-        {/* Table */}
-        <div className="overflow-x-auto rounded-lg border border-[#071E3D]/10 custom-scrollbar">
+        {/* Table (Scrollbar native abu-abu seperti Feedback & Laporan) */}
+        <div className="overflow-x-auto rounded-lg border border-[#071E3D]/10">
           <table className="w-full text-left border-collapse min-w-max bg-white">
             <thead className="bg-[#071E3D] text-[#FAFAFA] font-semibold text-[12px] uppercase tracking-wider border-b-4 border-[#CC6B27]">
               <tr>
@@ -730,7 +730,7 @@ const TempatUji = () => {
               <button onClick={() => setShowModal(false)} className="text-[#182D4A] hover:text-[#CC6B27] hover:bg-[#CC6B27]/10 p-1.5 rounded-lg transition-colors"><X size={20}/></button>
             </div>
             
-            <div className="overflow-y-auto px-6 py-5 custom-scrollbar">
+            <div className="overflow-y-auto px-6 py-5">
                 <form id="tukForm" onSubmit={handleSubmit} className="space-y-6">
                 
                 {/* AKUN */}
@@ -988,13 +988,6 @@ const TempatUji = () => {
           </div>
         </div>
       )}
-
-      <style dangerouslySetInnerHTML={{__html: `
-        .custom-scrollbar::-webkit-scrollbar { width: 6px; height: 6px; }
-        .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
-        .custom-scrollbar::-webkit-scrollbar-thumb { background: #CC6B27; border-radius: 10px; }
-        .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #a8561f; }
-      `}} />
     </div>
   );
 };

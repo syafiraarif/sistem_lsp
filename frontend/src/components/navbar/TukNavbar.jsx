@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Building2, ChevronRight } from "lucide-react";
+import { ChevronRight } from "lucide-react";
+import api from "../../services/api";
 
 const getStoredTukName = () => {
   try {
@@ -24,13 +25,52 @@ const getStoredTukName = () => {
 
 const TukNavbar = ({
   description = "Kelola jadwal uji kompetensi dan aktivitas Tempat Uji Kompetensi Anda.",
+  profile = null,
 }) => {
   const navigate = useNavigate();
   const [userName, setUserName] = useState(getStoredTukName);
 
   useEffect(() => {
-    setUserName(getStoredTukName());
-  }, []);
+    if (profile) {
+      const profileName =
+        profile.nama_tuk ||
+        profile.nama_lengkap ||
+        profile.nama ||
+        profile.name ||
+        profile.username;
+      if (profileName) {
+        setUserName(profileName);
+      }
+      return;
+    }
+
+    let isMounted = true;
+
+    const fetchProfile = async () => {
+      try {
+        const res = await api.get("/tuk/profile");
+        const data = res?.data?.data || res?.data || null;
+        const fetchedName =
+          data?.nama_tuk ||
+          data?.nama_lengkap ||
+          data?.nama ||
+          data?.name ||
+          data?.username;
+
+        if (isMounted && fetchedName) {
+          setUserName(fetchedName);
+        }
+      } catch {
+        // Fallback ke localStorage jika endpoint belum tersedia
+      }
+    };
+
+    fetchProfile();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [profile]);
 
   const initial = userName?.trim()?.charAt(0)?.toUpperCase() || "T";
 
@@ -50,7 +90,7 @@ const TukNavbar = ({
           type="button"
           onClick={() => navigate("/tuk/profile")}
           title="Ke Halaman Profil TUK"
-          className="group flex shrink-0 items-center gap-2 rounded-xl border border-[#071E3D]/10 bg-[#FAFAFA] p-2 transition-all hover:border-[#CC6B27]/30 hover:bg-[#CC6B27]/5 hover:shadow-sm sm:gap-3"
+          className="group flex shrink-0 cursor-pointer items-center gap-2 rounded-xl border border-[#071E3D]/10 bg-[#FAFAFA] p-2 transition-all hover:border-[#CC6B27]/30 hover:bg-[#CC6B27]/5 hover:shadow-sm sm:gap-3"
         >
           <div className="hidden min-w-0 flex-col items-end px-1 sm:flex">
             <span className="block max-w-[170px] truncate text-[12px] font-bold text-[#071E3D] md:text-[13px]">

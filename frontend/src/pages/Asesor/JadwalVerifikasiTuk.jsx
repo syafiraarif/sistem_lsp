@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import SidebarAsesor from "../../components/sidebar/SidebarAsesor";
+import AsesorNavbar from "../../components/navbar/AsesorNavbar";
 import {
   BadgeCheck,
   CalendarCheck,
@@ -34,7 +35,6 @@ export default function JadwalVerifikasiTuk() {
   const [currentPage, setCurrentPage] = useState(1);
 
   const itemsPerPage = 3;
-  const displayName = getDisplayName(profileAsesor);
 
   const loadPageData = async (showSuccess = false) => {
     try {
@@ -164,8 +164,6 @@ export default function JadwalVerifikasiTuk() {
   }, [jadwalList, search, filterStatus]);
 
   const totalJadwal = jadwalList.length;
-  const totalAktif = jadwalList.filter((item) => item.status === "aktif").length;
-  const totalNonaktif = jadwalList.filter((item) => item.status === "nonaktif").length;
   const totalPersyaratan = detail.length;
 
   const totalTerisi = detail.filter(
@@ -279,65 +277,43 @@ export default function JadwalVerifikasiTuk() {
     setDetail(createEmptyDetail(persyaratanList));
   };
 
-  const handlePrint = () => {
-    window.print();
-  };
-
   return (
     <div className="min-h-screen bg-[#FAFAFA] flex">
       <div className="print:hidden">
         <SidebarAsesor isOpen={sidebarOpen} setIsOpen={setSidebarOpen} />
       </div>
 
-      <main className="flex-1 overflow-x-hidden p-4 md:p-6 lg:p-8 print:p-0 print:overflow-visible">
-        <div className="mx-auto w-full max-w-[1500px] space-y-5 print:max-w-none print:space-y-0">
-          <section className="overflow-hidden rounded-xl border border-[#071E3D]/10 bg-white shadow-sm print:hidden">
-            <div className="border-b border-[#071E3D]/10 px-5 py-5 md:px-6">
-              <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-                <div>
-                  <h1 className="text-[24px] font-black text-[#071E3D] md:text-[28px]">
-                    Jadwal Verifikasi TUK
-                  </h1>
+      <main className="min-w-0 flex-1 overflow-x-hidden print:p-0 print:overflow-visible">
+        <div className="print:hidden">
+          <AsesorNavbar
+            profile={profileAsesor}
+            description="Kelola jadwal verifikasi, cek persyaratan TUK, dan simpan keputusan verifikasi asesor."
+          />
+        </div>
 
-                  <p className="mt-1 text-[13px] font-medium text-[#182D4A]/70">
-                    Kelola jadwal verifikasi, cek persyaratan TUK, dan simpan keputusan verifikasi asesor.
-                  </p>
-                </div>
+        <div className="mx-auto w-full max-w-[1500px] space-y-5 px-4 pb-8 pt-4 md:px-6 lg:px-8 print:max-w-none print:space-y-0 print:p-0">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-3 print:hidden">
+            <MiniStat
+              icon={<CalendarDays size={22} />}
+              label="Jadwal Verifikasi"
+              value={totalJadwal}
+              tone="orange"
+            />
 
-                <button
-                  type="button"
-                  onClick={() => loadPageData(true)}
-                  disabled={loading}
-                  className="rounded-lg border border-[#071E3D]/20 bg-white px-4 py-2.5 text-[12px] font-bold text-[#071E3D] shadow-sm transition-all hover:border-[#071E3D] hover:bg-[#071E3D] hover:text-white disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400"
-                >
-                  <span className="flex items-center justify-center gap-2">
-                    {loading ? <Loader2 size={15} className="animate-spin" /> : <RefreshCcw size={15} />}
-                    Refresh
-                  </span>
-                </button>
-              </div>
-            </div>
+            <MiniStat
+              icon={<ShieldCheck size={22} />}
+              label="Persyaratan"
+              value={totalPersyaratan}
+              tone="blue"
+            />
 
-            <div className="grid grid-cols-1 gap-4 p-5 md:grid-cols-3 md:p-6">
-              <MiniStat
-                icon={<CalendarDays size={22} />}
-                label="Jadwal Verifikasi"
-                value={`${totalJadwal} Jadwal`}
-              />
-
-              <MiniStat
-                icon={<ShieldCheck size={22} />}
-                label="Persyaratan"
-                value={`${totalPersyaratan} Item`}
-              />
-
-              <MiniStat
-                icon={<BadgeCheck size={22} />}
-                label="Terisi"
-                value={`${totalTerisi} Item`}
-              />
-            </div>
-          </section>
+            <MiniStat
+              icon={<BadgeCheck size={22} />}
+              label="Terisi"
+              value={totalTerisi}
+              tone="green"
+            />
+          </div>
 
           <section className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[380px_1fr] print:block print:w-full">
             <aside className="overflow-hidden rounded-xl border border-[#071E3D]/10 bg-white shadow-sm print:hidden">
@@ -730,7 +706,6 @@ export default function JadwalVerifikasiTuk() {
   );
 }
 
-
 function DocumentChecklist({
   selectedJadwal,
   detail,
@@ -739,29 +714,13 @@ function DocumentChecklist({
   onDetailChange,
   profileAsesor,
 }) {
-  const jadwal =
-    selectedJadwal?.jadwal ||
-    selectedJadwal ||
-    {};
+  const jadwal = selectedJadwal?.jadwal || selectedJadwal || {};
 
-  const namaTuk =
-    getJadwalTuk(jadwal);
-
-  const skema =
-    getJadwalSkema(jadwal);
-
-  const namaAsesor =
-    getDisplayName(
-      profileAsesor
-    );
-
-  const ttdUrl =
-    getTtdUrl(
-      profileAsesor
-    );
-
-  const tempatTtd =
-    getTempatTtd(jadwal);
+  const namaTuk = getJadwalTuk(jadwal);
+  const skema = getJadwalSkema(jadwal);
+  const namaAsesor = getDisplayName(profileAsesor);
+  const ttdUrl = getTtdUrl(profileAsesor);
+  const tempatTtd = getTempatTtd(jadwal);
 
   const tanggalAwal =
     jadwal?.tgl_awal ||
@@ -778,23 +737,16 @@ function DocumentChecklist({
   return (
     <div className="print-document-content mx-auto w-full max-w-[1000px] bg-white text-[14px] leading-tight text-black">
       <h1 className="print-title mb-6 text-center text-[17px] font-bold underline">
-        CEKLIST VERIFIKASI TEMPAT UJI KOMPETENSI
-        (TUK)
+        CEKLIST VERIFIKASI TEMPAT UJI KOMPETENSI (TUK)
       </h1>
 
       <table className="print-info mb-4 w-full">
         <tbody>
-          <InfoRow
-            label="Nama TUK"
-            value={namaTuk}
-          />
+          <InfoRow label="Nama TUK" value={namaTuk} />
 
           <InfoRow
             label="Hari/Tanggal"
-            value={formatHariTanggal(
-              tanggalAwal,
-              tanggalAkhir
-            )}
+            value={formatHariTanggal(tanggalAwal, tanggalAkhir)}
           />
 
           <InfoRow
@@ -802,10 +754,7 @@ function DocumentChecklist({
             value="Observasi/Demonstrasi/Praktek/Tes Tulis/Wawancara"
           />
 
-          <InfoRow
-            label="Skema"
-            value={skema}
-          />
+          <InfoRow label="Skema" value={skema} />
         </tbody>
       </table>
 
@@ -879,121 +828,82 @@ function DocumentChecklist({
 
           <tbody>
             {detail.length > 0 ? (
-              detail.map(
-                (item, index) => (
-                  <tr
-                    key={`${item.id_persyaratan_tuk}-${index}`}
-                    className="print-avoid-break"
-                  >
-                    <td className="border border-black px-2 py-2 text-center align-top font-semibold">
-                      {index + 1}.
-                    </td>
+              detail.map((item, index) => (
+                <tr
+                  key={`${item.id_persyaratan_tuk}-${index}`}
+                  className="print-avoid-break"
+                >
+                  <td className="border border-black px-2 py-2 text-center align-top font-semibold">
+                    {index + 1}.
+                  </td>
 
-                    <td className="border border-black px-2 py-2 align-top font-semibold">
-                      {item.nama_perlengkapan || "-"}
-                    </td>
+                  <td className="border border-black px-2 py-2 align-top font-semibold">
+                    {item.nama_perlengkapan || "-"}
+                  </td>
 
-                    <td className="border border-black px-2 py-2 align-top">
-                      <input
-                        type="text"
-                        value={
-                          item.spesifikasi ?? ""
-                        }
-                        onChange={(e) =>
-                          onDetailChange(
-                            index,
-                            "spesifikasi",
-                            e.target.value
-                          )
-                        }
-                        className="w-full rounded-md border border-[#071E3D]/10 bg-[#FAFAFA] px-2 py-1 font-medium outline-none focus:border-[#CC6B27] focus:bg-white"
-                        placeholder="Isi spesifikasi..."
-                      />
-                    </td>
+                  <td className="border border-black px-2 py-2 align-top">
+                    <input
+                      type="text"
+                      value={item.spesifikasi ?? ""}
+                      onChange={(e) =>
+                        onDetailChange(index, "spesifikasi", e.target.value)
+                      }
+                      className="w-full rounded-md border border-[#071E3D]/10 bg-[#FAFAFA] px-2 py-1 font-medium outline-none focus:border-[#CC6B27] focus:bg-white"
+                      placeholder="Isi spesifikasi..."
+                    />
+                  </td>
 
-                    <td className="border border-black px-2 py-2 text-center align-top">
-                      <input
-                        type="text"
-                        inputMode="numeric"
-                        value={
-                          item.jumlah_total ??
-                          ""
-                        }
-                        onChange={(e) =>
-                          onDetailChange(
-                            index,
-                            "jumlah_total",
-                            e.target.value
-                          )
-                        }
-                        className="w-full rounded-md border border-[#071E3D]/10 bg-[#FAFAFA] px-1 py-1 text-center font-semibold outline-none focus:border-[#CC6B27] focus:bg-white"
-                      />
-                    </td>
+                  <td className="border border-black px-2 py-2 text-center align-top">
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      value={item.jumlah_total ?? ""}
+                      onChange={(e) =>
+                        onDetailChange(index, "jumlah_total", e.target.value)
+                      }
+                      className="w-full rounded-md border border-[#071E3D]/10 bg-[#FAFAFA] px-1 py-1 text-center font-semibold outline-none focus:border-[#CC6B27] focus:bg-white"
+                    />
+                  </td>
 
-                    <td className="border border-black px-2 py-2 text-center align-top">
-                      <input
-                        type="text"
-                        inputMode="numeric"
-                        value={
-                          item.jumlah_baik ??
-                          ""
-                        }
-                        onChange={(e) =>
-                          onDetailChange(
-                            index,
-                            "jumlah_baik",
-                            e.target.value
-                          )
-                        }
-                        className="w-full rounded-md border border-[#071E3D]/10 bg-[#FAFAFA] px-1 py-1 text-center font-semibold outline-none focus:border-[#CC6B27] focus:bg-white"
-                      />
-                    </td>
+                  <td className="border border-black px-2 py-2 text-center align-top">
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      value={item.jumlah_baik ?? ""}
+                      onChange={(e) =>
+                        onDetailChange(index, "jumlah_baik", e.target.value)
+                      }
+                      className="w-full rounded-md border border-[#071E3D]/10 bg-[#FAFAFA] px-1 py-1 text-center font-semibold outline-none focus:border-[#CC6B27] focus:bg-white"
+                    />
+                  </td>
 
-                    <td className="border border-black px-2 py-2 text-center align-top">
-                      <input
-                        type="text"
-                        inputMode="numeric"
-                        value={
-                          item.jumlah_rusak ??
-                          ""
-                        }
-                        onChange={(e) =>
-                          onDetailChange(
-                            index,
-                            "jumlah_rusak",
-                            e.target.value
-                          )
-                        }
-                        className="w-full rounded-md border border-[#071E3D]/10 bg-[#FAFAFA] px-1 py-1 text-center font-semibold outline-none focus:border-[#CC6B27] focus:bg-white"
-                      />
-                    </td>
+                  <td className="border border-black px-2 py-2 text-center align-top">
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      value={item.jumlah_rusak ?? ""}
+                      onChange={(e) =>
+                        onDetailChange(index, "jumlah_rusak", e.target.value)
+                      }
+                      className="w-full rounded-md border border-[#071E3D]/10 bg-[#FAFAFA] px-1 py-1 text-center font-semibold outline-none focus:border-[#CC6B27] focus:bg-white"
+                    />
+                  </td>
 
-                    <td className="border border-black px-2 py-2 align-top">
-                      <textarea
-                        value={
-                          item.catatan ||
-                          ""
-                        }
-                        onChange={(e) =>
-                          onDetailChange(
-                            index,
-                            "catatan",
-                            e.target.value
-                          )
-                        }
-                        placeholder="Catatan..."
-                        className="min-h-[70px] w-full resize-none rounded-md border border-[#071E3D]/10 bg-[#FAFAFA] px-2 py-1 outline-none focus:border-[#CC6B27] focus:bg-white"
-                      />
-                    </td>
-                  </tr>
-                )
-              )
+                  <td className="border border-black px-2 py-2 align-top">
+                    <textarea
+                      value={item.catatan || ""}
+                      onChange={(e) =>
+                        onDetailChange(index, "catatan", e.target.value)
+                      }
+                      placeholder="Catatan..."
+                      className="min-h-[70px] w-full resize-none rounded-md border border-[#071E3D]/10 bg-[#FAFAFA] px-2 py-1 outline-none focus:border-[#CC6B27] focus:bg-white"
+                    />
+                  </td>
+                </tr>
+              ))
             ) : (
               <tr>
-                <td
-                  colSpan="7"
-                  className="border border-black px-2 py-5 text-center"
-                >
+                <td colSpan="7" className="border border-black px-2 py-5 text-center">
                   Belum ada data persyaratan TUK.
                 </td>
               </tr>
@@ -1003,27 +913,19 @@ function DocumentChecklist({
       </div>
 
       <div className="print-decision mt-4 flex flex-col gap-2 rounded-lg border border-black p-3 font-bold sm:flex-row sm:items-center">
-        <span>
-          Keputusan Verifikasi:
-        </span>
+        <span>Keputusan Verifikasi:</span>
 
         <select
           value={keputusan}
-          onChange={(e) =>
-            setKeputusan(
-              e.target.value
-            )
-          }
+          onChange={(e) => setKeputusan(e.target.value)}
           className="rounded-md border border-black bg-white px-2 py-2 font-bold outline-none print:border-none"
         >
           <option value="sesuai">
-            Sesuai persyaratan teknis Tempat Uji
-            Kompetensi (TUK)
+            Sesuai persyaratan teknis Tempat Uji Kompetensi (TUK)
           </option>
 
           <option value="tidak_sesuai">
-            Tidak sesuai persyaratan teknis Tempat Uji
-            Kompetensi (TUK)
+            Tidak sesuai persyaratan teknis Tempat Uji Kompetensi (TUK)
           </option>
         </select>
       </div>
@@ -1031,15 +933,10 @@ function DocumentChecklist({
       <div className="print-signature mt-8 flex justify-end">
         <div className="print-signature-box w-[280px] text-center">
           <p>
-            {tempatTtd},{" "}
-            {formatTanggal(
-              new Date()
-            )}
+            {tempatTtd}, {formatTanggal(new Date())}
           </p>
 
-          <p className="mt-1">
-            Verifikator TUK
-          </p>
+          <p className="mt-1">Verifikator TUK</p>
 
           <div className="flex h-24 items-center justify-center">
             {ttdUrl ? (
@@ -1055,9 +952,7 @@ function DocumentChecklist({
             )}
           </div>
 
-          <p className="font-bold underline">
-            {namaAsesor}
-          </p>
+          <p className="font-bold underline">{namaAsesor}</p>
         </div>
       </div>
     </div>
@@ -1067,22 +962,12 @@ function DocumentChecklist({
 function InfoRow({ label, value }) {
   return (
     <tr>
-      <td className="w-[160px] py-1">
-        {label}
-      </td>
-
-      <td className="w-[20px] py-1">
-        :
-      </td>
-
-      <td className="py-1 font-semibold">
-        {value || "-"}
-      </td>
+      <td className="w-[160px] py-1">{label}</td>
+      <td className="w-[20px] py-1">:</td>
+      <td className="py-1 font-semibold">{value || "-"}</td>
     </tr>
   );
 }
-
-
 
 function JadwalCard({ item, active, onClick }) {
   const jadwal = item?.jadwal || item;
@@ -1103,7 +988,11 @@ function JadwalCard({ item, active, onClick }) {
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className={`text-[10px] font-bold uppercase tracking-wider ${active ? "text-[#CC6B27]" : "text-[#182D4A]/50"}`}>
+          <p
+            className={`text-[10px] font-bold uppercase tracking-wider ${
+              active ? "text-[#CC6B27]" : "text-[#182D4A]/50"
+            }`}
+          >
             Verifikator TUK
           </p>
 
@@ -1112,11 +1001,13 @@ function JadwalCard({ item, active, onClick }) {
           </h3>
         </div>
 
-        <span className={`shrink-0 rounded-full border px-2.5 py-1 text-[9px] font-bold uppercase tracking-wider ${
-          status === "aktif"
-            ? "border-green-200 bg-green-50 text-green-600"
-            : "border-red-200 bg-red-50 text-red-600"
-        }`}>
+        <span
+          className={`shrink-0 rounded-full border px-2.5 py-1 text-[9px] font-bold uppercase tracking-wider ${
+            status === "aktif"
+              ? "border-green-200 bg-green-50 text-green-600"
+              : "border-red-200 bg-red-50 text-red-600"
+          }`}
+        >
           {status}
         </span>
       </div>
@@ -1131,20 +1022,33 @@ function JadwalCard({ item, active, onClick }) {
 
 function StatusSubmitBadge({ existing }) {
   return (
-    <div className={`inline-flex items-center rounded-lg border px-3 py-2 text-[10px] font-bold uppercase tracking-wider ${
-      existing
-        ? "border-green-200 bg-green-50 text-green-600"
-        : "border-[#CC6B27]/25 bg-[#CC6B27]/10 text-[#CC6B27]"
-    }`}>
+    <div
+      className={`inline-flex items-center rounded-lg border px-3 py-2 text-[10px] font-bold uppercase tracking-wider ${
+        existing
+          ? "border-green-200 bg-green-50 text-green-600"
+          : "border-[#CC6B27]/25 bg-[#CC6B27]/10 text-[#CC6B27]"
+      }`}
+    >
       {existing ? "Sudah Mengisi" : "Belum Mengisi"}
     </div>
   );
 }
 
-function MiniStat({ icon, label, value }) {
+function MiniStat({ icon, label, value, tone = "orange" }) {
+  const tones = {
+    orange: "bg-[#CC6B27]/10 text-[#CC6B27]",
+    blue: "bg-blue-50 text-blue-600",
+    green: "bg-green-50 text-green-600",
+    navy: "bg-[#071E3D]/10 text-[#071E3D]",
+  };
+
   return (
     <div className="flex items-center gap-4 rounded-xl border border-[#071E3D]/10 bg-white p-5 shadow-sm">
-      <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-[#CC6B27]/10 text-[#CC6B27]">
+      <div
+        className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-lg ${
+          tones[tone] || tones.orange
+        }`}
+      >
         {icon}
       </div>
 
@@ -1166,9 +1070,7 @@ function EmptyState({ title, description }) {
     <div className="rounded-lg border border-dashed border-[#071E3D]/15 bg-[#FAFAFA] p-10 text-center">
       <CalendarDays size={38} className="mx-auto mb-3 text-[#071E3D]/20" />
 
-      <h3 className="text-[16px] font-bold text-[#071E3D]">
-        {title}
-      </h3>
+      <h3 className="text-[16px] font-bold text-[#071E3D]">{title}</h3>
 
       <p className="mx-auto mt-2 max-w-md text-[12px] font-medium leading-relaxed text-[#182D4A]/60">
         {description}
@@ -1182,9 +1084,7 @@ function EmptySmall({ title, description }) {
     <div className="rounded-lg border border-dashed border-[#071E3D]/15 bg-[#FAFAFA] p-6 text-center">
       <CalendarDays size={30} className="mx-auto mb-3 text-[#071E3D]/20" />
 
-      <p className="text-[13px] font-bold text-[#071E3D]">
-        {title}
-      </p>
+      <p className="text-[13px] font-bold text-[#071E3D]">{title}</p>
 
       <p className="mt-1 text-[11px] font-medium leading-relaxed text-[#182D4A]/60">
         {description}
@@ -1196,106 +1096,59 @@ function EmptySmall({ title, description }) {
 function SmallLine({ icon, text }) {
   return (
     <div className="flex items-center gap-2 text-[11px] font-medium text-[#182D4A]/60">
-      <span className="text-[#CC6B27]">
-        {icon}
-      </span>
-
-      <span className="line-clamp-1">
-        {text || "-"}
-      </span>
+      <span className="text-[#CC6B27]">{icon}</span>
+      <span className="line-clamp-1">{text || "-"}</span>
     </div>
   );
 }
 
-
-function createEmptyDetail(
-  persyaratanList
-) {
-  return persyaratanList.map(
-    (item) => ({
-      id_persyaratan_tuk:
-        item.id_persyaratan_tuk ||
-        item.id,
-      nama_perlengkapan:
-        item.nama_perlengkapan ||
-        item.nama_persyaratan ||
-        item.nama ||
-        item.persyaratan ||
-        item.nama_item ||
-        "",
-      spesifikasi:
-        item.spesifikasi ||
-        "",
-      jumlah_total: 0,
-      jumlah_baik: 0,
-      jumlah_rusak: 0,
-      catatan: "",
-    })
-  );
+function createEmptyDetail(persyaratanList) {
+  return persyaratanList.map((item) => ({
+    id_persyaratan_tuk: item.id_persyaratan_tuk || item.id,
+    nama_perlengkapan:
+      item.nama_perlengkapan ||
+      item.nama_persyaratan ||
+      item.nama ||
+      item.persyaratan ||
+      item.nama_item ||
+      "",
+    spesifikasi: item.spesifikasi || "",
+    jumlah_total: 0,
+    jumlah_baik: 0,
+    jumlah_rusak: 0,
+    catatan: "",
+  }));
 }
 
-function mergeDetailWithPersyaratan(
-  persyaratanList,
-  existingDetails
-) {
+function mergeDetailWithPersyaratan(persyaratanList, existingDetails) {
   const existingMap = new Map(
-    existingDetails.map(
-      (item) => [
-        Number(
-          item.id_persyaratan_tuk
-        ),
-        item,
-      ]
-    )
+    existingDetails.map((item) => [Number(item.id_persyaratan_tuk), item])
   );
 
-  return persyaratanList.map(
-    (persyaratan) => {
-      const idPersyaratan =
-        persyaratan.id_persyaratan_tuk ||
-        persyaratan.id;
+  return persyaratanList.map((persyaratan) => {
+    const idPersyaratan = persyaratan.id_persyaratan_tuk || persyaratan.id;
+    const found = existingMap.get(Number(idPersyaratan));
 
-      const found =
-        existingMap.get(
-          Number(idPersyaratan)
-        );
-
-      return {
-        id_detail:
-          found?.id_detail ||
-          found?.id_verifikasi_detail ||
-          null,
-        id_verifikasi_detail:
-          found?.id_verifikasi_detail ||
-          null,
-        id_persyaratan_tuk:
-          idPersyaratan,
-        nama_perlengkapan:
-          found?.nama_perlengkapan ||
-          found?.nama_persyaratan ||
-          persyaratan.nama_perlengkapan ||
-          persyaratan.nama_persyaratan ||
-          persyaratan.nama ||
-          persyaratan.persyaratan ||
-          persyaratan.nama_item ||
-          "",
-        spesifikasi:
-          found?.spesifikasi ??
-          persyaratan.spesifikasi ??
-          "",
-        jumlah_total:
-          found?.jumlah_total ?? 0,
-        jumlah_baik:
-          found?.jumlah_baik ?? 0,
-        jumlah_rusak:
-          found?.jumlah_rusak ?? 0,
-        catatan: parseCatatan(
-          found?.keterangan ??
-            found?.catatan
-        ),
-      };
-    }
-  );
+    return {
+      id_detail: found?.id_detail || found?.id_verifikasi_detail || null,
+      id_verifikasi_detail: found?.id_verifikasi_detail || null,
+      id_persyaratan_tuk: idPersyaratan,
+      nama_perlengkapan:
+        found?.nama_perlengkapan ||
+        found?.nama_persyaratan ||
+        persyaratan.nama_perlengkapan ||
+        persyaratan.nama_persyaratan ||
+        persyaratan.nama ||
+        persyaratan.persyaratan ||
+        persyaratan.nama_item ||
+        "",
+      spesifikasi: found?.spesifikasi ?? persyaratan.spesifikasi ?? "",
+      jumlah_total: found?.jumlah_total ?? 0,
+      jumlah_baik: found?.jumlah_baik ?? 0,
+      jumlah_rusak: found?.jumlah_rusak ?? 0,
+      catatan: parseCatatan(found?.keterangan ?? found?.catatan),
+    };
+  });
 }
 
 function parseCatatan(value) {
@@ -1304,14 +1157,8 @@ function parseCatatan(value) {
   }
 
   try {
-    const parsed =
-      JSON.parse(value);
-
-    return (
-      parsed.catatan ||
-      value ||
-      ""
-    );
+    const parsed = JSON.parse(value);
+    return parsed.catatan || value || "";
   } catch {
     return value || "";
   }
@@ -1322,18 +1169,11 @@ function isSameJadwal(a, b) {
     return false;
   }
 
-  return (
-    Number(getJadwalId(a)) ===
-    Number(getJadwalId(b))
-  );
+  return Number(getJadwalId(a)) === Number(getJadwalId(b));
 }
 
 function getJadwalId(item) {
-  return (
-    item?.id_jadwal ||
-    item?.jadwal?.id_jadwal ||
-    item?.jadwal?.id
-  );
+  return item?.id_jadwal || item?.jadwal?.id_jadwal || item?.jadwal?.id;
 }
 
 function getSkemaText(skema) {
@@ -1359,20 +1199,9 @@ function getSkemaText(skema) {
 }
 
 function getJadwalTitle(item) {
-  const jadwal =
-    item?.jadwal ||
-    item ||
-    {};
-
-  const itemSkema =
-    getSkemaText(
-      item?.skema
-    );
-
-  const jadwalSkema =
-    getSkemaText(
-      jadwal?.skema
-    );
+  const jadwal = item?.jadwal || item || {};
+  const itemSkema = getSkemaText(item?.skema);
+  const jadwalSkema = getSkemaText(jadwal?.skema);
 
   return (
     item?.nama_kegiatan ||
@@ -1387,10 +1216,7 @@ function getJadwalTitle(item) {
 }
 
 function getJadwalSkema(jadwal) {
-  const skemaText =
-    getSkemaText(
-      jadwal?.skema
-    );
+  const skemaText = getSkemaText(jadwal?.skema);
 
   return (
     skemaText ||
@@ -1438,9 +1264,7 @@ function getTempatTtd(jadwal) {
   );
 }
 
-function getDisplayName(
-  profile = null
-) {
+function getDisplayName(profile = null) {
   if (profile) {
     return (
       profile.nama_lengkap ||
@@ -1454,14 +1278,8 @@ function getDisplayName(
   }
 
   try {
-    const storedUser =
-      localStorage.getItem(
-        "user"
-      );
-
-    const user = storedUser
-      ? JSON.parse(storedUser)
-      : null;
+    const storedUser = localStorage.getItem("user");
+    const user = storedUser ? JSON.parse(storedUser) : null;
 
     return (
       user?.nama ||
@@ -1488,22 +1306,11 @@ function getTtdUrl(profile) {
     return "";
   }
 
-  if (
-    String(raw).startsWith(
-      "http://"
-    ) ||
-    String(raw).startsWith(
-      "https://"
-    )
-  ) {
+  if (String(raw).startsWith("http://") || String(raw).startsWith("https://")) {
     return raw;
   }
 
-  const cleaned =
-    String(raw).replace(
-      /^\/+/,
-      ""
-    );
+  const cleaned = String(raw).replace(/^\/+/, "");
 
   if (!FILE_BASE) {
     return `/${cleaned}`;
@@ -1517,68 +1324,39 @@ function formatTanggal(value) {
     return "-";
   }
 
-  const parsed =
-    new Date(value);
+  const parsed = new Date(value);
 
-  if (
-    Number.isNaN(
-      parsed.getTime()
-    )
-  ) {
+  if (Number.isNaN(parsed.getTime())) {
     return value;
   }
 
-  return parsed.toLocaleDateString(
-    "id-ID",
-    {
-      day: "2-digit",
-      month: "long",
-      year: "numeric",
-    }
-  );
+  return parsed.toLocaleDateString("id-ID", {
+    day: "2-digit",
+    month: "long",
+    year: "numeric",
+  });
 }
 
-function formatHariTanggal(
-  start,
-  end
-) {
+function formatHariTanggal(start, end) {
   if (!start && !end) {
     return "-";
   }
 
-  const awal =
-    new Date(start);
+  const awal = new Date(start);
+  const akhir = new Date(end || start);
 
-  const akhir =
-    new Date(end || start);
-
-  if (
-    Number.isNaN(
-      awal.getTime()
-    )
-  ) {
+  if (Number.isNaN(awal.getTime())) {
     return "-";
   }
 
-  const hari =
-    awal.toLocaleDateString(
-      "id-ID",
-      {
-        weekday: "long",
-      }
-    );
+  const hari = awal.toLocaleDateString("id-ID", {
+    weekday: "long",
+  });
 
-  const tanggalAwal =
-    formatTanggal(awal);
+  const tanggalAwal = formatTanggal(awal);
+  const tanggalAkhir = formatTanggal(akhir);
 
-  const tanggalAkhir =
-    formatTanggal(akhir);
-
-  if (
-    !end ||
-    tanggalAwal ===
-      tanggalAkhir
-  ) {
+  if (!end || tanggalAwal === tanggalAkhir) {
     return `${hari}/ ${tanggalAwal}`;
   }
 
@@ -1590,8 +1368,5 @@ function onlyNumber(value) {
     return "";
   }
 
-  return String(value).replace(
-    /[^\d]/g,
-    ""
-  );
+  return String(value).replace(/[^\d]/g, "");
 }

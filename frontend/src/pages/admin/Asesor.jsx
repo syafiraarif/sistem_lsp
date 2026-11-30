@@ -487,15 +487,12 @@ const Asesor = () => {
     }
   };
 
-  const handleSendAccount = async (item) => {
+  const handleSendAccount = async (item, hasAccount) => {
     const targetId = getAsesorId(item);
     const userId = item?.id_user || item?.user?.id_user;
     const emailTujuan = item?.user?.email || item?.email;
 
-    if (!targetId) {
-      notifikasi.gagal("Error", "Data asesor tidak ditemukan.");
-      return;
-    }
+    if (!targetId || hasAccount) return;
 
     if (!emailTujuan) {
       notifikasi.peringatan("Email Belum Ada", "Silakan lengkapi email asesor terlebih dahulu sebelum mengirim email.");
@@ -504,8 +501,8 @@ const Asesor = () => {
 
     const confirmResult = await notifikasi.konfirmasi(
       `Informasi kredensial akun akan dikirim ke ${emailTujuan}.`,
-      "Kirim Email Akun Asesor?",
-      "Ya, Kirim Email",
+      "Buat & Kirim Akun?",
+      "Ya, Lanjutkan",
       "Batal",
       "question"
     );
@@ -537,13 +534,13 @@ const Asesor = () => {
     const email = item?.user?.email || item?.email;
 
     if (!id_user) {
-      notifikasi.gagal("Error", "Akun user asesor tidak ditemukan.");
+      notifikasi.peringatan("Peringatan", "ID User (Asesor) tidak ditemukan untuk data ini.");
       return;
     }
 
     const confirmResult = await notifikasi.konfirmasi(
-      "Sandi akun akan direset dan dikirim ke email asesor.",
-      "Lanjutkan proses reset password?",
+      "Password akan direset dan dikirimkan ke email asesor. Lanjutkan?",
+      "Reset Password?",
       "Ya, Reset",
       "Batal",
       "warning"
@@ -557,7 +554,7 @@ const Asesor = () => {
     try {
       const response = await api.post(`/admin/asesor/${id_user}/reset-password`);
       const resData = response.data !== undefined ? response.data : response;
-      await notifikasi.sukses("Berhasil Reset", `Sandi baru untuk ${resData.data?.username || email || "akun ini"} telah dikirim ke email.`);
+      await notifikasi.sukses("Sukses", `Password baru untuk ${resData.data?.username || email || "akun ini"} berhasil direset dan dikirim ke email.`);
     } catch (error) {
       notifikasi.gagal("Gagal", error.response?.data?.message || "Gagal mereset password");
     } finally {
@@ -840,8 +837,8 @@ const Asesor = () => {
           </div>
         </div>
 
-        {/* Table */}
-        <div className="overflow-x-auto rounded-lg border border-[#071E3D]/10 custom-scrollbar">
+        {/* Table (Scrollbar native abu-abu seperti Feedback & Laporan) */}
+        <div className="overflow-x-auto rounded-lg border border-[#071E3D]/10">
           <table className="w-full text-left border-collapse min-w-max bg-white">
             <thead className="bg-[#071E3D] text-[#FAFAFA] font-semibold text-[12px] uppercase tracking-wider border-b-4 border-[#CC6B27]">
               <tr>
@@ -867,9 +864,9 @@ const Asesor = () => {
                   const rowId = getAsesorId(item);
                   const userId = item?.id_user || item?.user?.id_user;
                   const emailTujuan = item?.user?.email || item?.email;
-                  const isEmailSent =
+                  const hasAccount =
+                    !!userId ||
                     emailSentIds.has(String(rowId)) ||
-                    (userId && emailSentIds.has(String(userId))) ||
                     hasSentEmailFromBackend(item);
                   const isSendingThisEmail = sendingEmailId === String(rowId);
                   const isResettingThisPass = sendingEmailId === `reset-${userId}`;
@@ -912,22 +909,17 @@ const Asesor = () => {
                       </td>
                       <td className="py-4 px-4 text-center">
                         <div className="flex justify-center gap-2">
+                          {/* TOMBOL KIRIM EMAIL (DISAMAKAN PERSIS DENGAN TUK) */}
                           <button
                             type="button"
-                            onClick={() => handleSendAccount(item)}
-                            disabled={isSendingThisEmail || !emailTujuan}
-                            className={`rounded-lg p-1.5 transition-colors disabled:opacity-40 disabled:pointer-events-none ${
-                              isEmailSent
-                                ? "bg-green-50 text-green-700 border border-green-200 hover:bg-green-600 hover:text-white"
-                                : "bg-blue-50 text-blue-600 hover:bg-blue-600 hover:text-white border border-blue-100"
+                            onClick={() => handleSendAccount(item, hasAccount)}
+                            disabled={hasAccount || isSendingThisEmail}
+                            className={`rounded-lg p-1.5 transition-colors ${
+                              hasAccount
+                                ? "bg-[#182D4A]/5 text-[#182D4A]/30 cursor-not-allowed"
+                                : "bg-blue-50 text-blue-600 hover:bg-blue-600 hover:text-white border-blue-100"
                             }`}
-                            title={
-                              !emailTujuan
-                                ? "Email belum tersedia"
-                                : isEmailSent
-                                ? `Email akun sudah dikirim ke ${emailTujuan} (Klik untuk kirim ulang)`
-                                : `Kirim email akun ke ${emailTujuan}`
-                            }
+                            title={hasAccount ? "Akun sudah dibuat" : "Buat Akun & Kirim Email"}
                           >
                             {isSendingThisEmail ? (
                               <Loader2 size={16} className="animate-spin" />
@@ -936,12 +928,13 @@ const Asesor = () => {
                             )}
                           </button>
 
+                          {/* TOMBOL RESET PASSWORD (DISAMAKAN PERSIS DENGAN TUK) */}
                           <button
                             type="button"
                             onClick={() => handleResetPassword(item)}
-                            disabled={isResettingThisPass || !userId || !emailTujuan}
-                            className="rounded-lg bg-teal-50 p-1.5 text-teal-600 transition-colors hover:bg-teal-600 hover:text-white disabled:opacity-40 disabled:pointer-events-none"
-                            title="Reset Password & Kirim Email"
+                            disabled={isResettingThisPass}
+                            className="rounded-lg bg-teal-50 p-1.5 text-teal-600 transition-colors hover:bg-teal-600 hover:text-white"
+                            title="Reset Password"
                           >
                             {isResettingThisPass ? <Loader2 size={16} className="animate-spin" /> : <Key size={16} />}
                           </button>
@@ -1097,7 +1090,7 @@ const Asesor = () => {
               </button>
             </div>
 
-            <div className="overflow-y-auto px-6 py-5 custom-scrollbar">
+            <div className="overflow-y-auto px-6 py-5">
               <form id="asesorForm" onSubmit={handleSubmit} className="space-y-6">
                 <SectionTitle icon={<User size={16} />} title="Identitas Pribadi" />
 
@@ -1473,13 +1466,6 @@ const Asesor = () => {
           </div>
         </div>
       )}
-
-      <style dangerouslySetInnerHTML={{ __html: `
-        .custom-scrollbar::-webkit-scrollbar { width: 6px; height: 6px; }
-        .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
-        .custom-scrollbar::-webkit-scrollbar-thumb { background: #CC6B27; border-radius: 10px; }
-        .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #a8561f; }
-      ` }} />
     </div>
   );
 };

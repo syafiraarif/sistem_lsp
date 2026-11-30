@@ -1,63 +1,57 @@
 import React, { useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import SidebarAsesor from "../../components/sidebar/SidebarAsesor";
+import AsesorNavbar from "../../components/navbar/AsesorNavbar";
 import {
   BadgeCheck,
   Eye,
   EyeOff,
-  KeyRound,
   Loader2,
   LockKeyhole,
   RefreshCcw,
   Save,
   ShieldCheck,
+  UserCheck,
 } from "lucide-react";
 import { notifikasi } from "../../components/ui/notifikasi";
 import api from "../../services/api";
 
+const initialForm = {
+  old_password: "",
+  new_password: "",
+  confirm_password: "",
+};
+
+const initialVisibility = {
+  old_password: false,
+  new_password: false,
+  confirm_password: false,
+};
+
 export default function UbahSandiAsesor() {
+  const navigate = useNavigate();
   const [sidebarOpen, setSidebarOpen] = useState(false);
-
-  const [form, setForm] = useState({
-    password_lama: "",
-    password_baru: "",
-    konfirmasi_password: "",
-  });
-
-  const [showPassword, setShowPassword] = useState({
-    password_lama: false,
-    password_baru: false,
-    konfirmasi_password: false,
-  });
-
+  const [form, setForm] = useState(initialForm);
+  const [showPassword, setShowPassword] = useState(initialVisibility);
   const [loading, setLoading] = useState(false);
 
   const displayName = getDisplayName();
 
-  const passwordStrength = useMemo(() => {
-    return getPasswordStrength(
-      form.password_baru
-    );
-  }, [form.password_baru]);
+  const passwordStrength = useMemo(
+    () => getPasswordStrength(form.new_password),
+    [form.new_password]
+  );
 
   const passwordMatch = Boolean(
-    form.konfirmasi_password &&
-      form.password_baru ===
-        form.konfirmasi_password
+    form.confirm_password && form.new_password === form.confirm_password
   );
 
   const handleChange = (e) => {
-    const { name, value } =
-      e.target;
-
-    setForm((prev) => ({
-      ...prev,
-      [name]: value,
-    }));
+    const { name, value } = e.target;
+    setForm((prev) => ({ ...prev, [name]: value }));
   };
 
-  const toggleShowPassword = (
-    field
-  ) => {
+  const toggleShowPassword = (field) => {
     setShowPassword((prev) => ({
       ...prev,
       [field]: !prev[field],
@@ -65,57 +59,29 @@ export default function UbahSandiAsesor() {
   };
 
   const resetForm = () => {
-    setForm({
-      password_lama: "",
-      password_baru: "",
-      konfirmasi_password: "",
-    });
-
-    setShowPassword({
-      password_lama: false,
-      password_baru: false,
-      konfirmasi_password: false,
-    });
+    setForm(initialForm);
+    setShowPassword(initialVisibility);
   };
 
-  const handleRefresh = async () => {
-    if (loading) {
-      return;
-    }
-
-    resetForm();
-
-    await notifikasi.sukses(
-      "Berhasil",
-      "Form ubah sandi berhasil disegarkan."
-    );
+  const handleLogout = () => {
+    localStorage.clear();
+    navigate("/login", { replace: true });
   };
 
-  const handleSubmit = async (
-    e
-  ) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
 
-    if (!form.password_lama) {
-      await notifikasi.peringatan(
-        "Peringatan",
-        "Password lama wajib diisi."
-      );
+    if (!form.old_password) {
+      await notifikasi.peringatan("Peringatan", "Password lama wajib diisi.");
       return;
     }
 
-    if (!form.password_baru) {
-      await notifikasi.peringatan(
-        "Peringatan",
-        "Password baru wajib diisi."
-      );
+    if (!form.new_password) {
+      await notifikasi.peringatan("Peringatan", "Password baru wajib diisi.");
       return;
     }
 
-    if (
-      form.password_baru.length <
-      6
-    ) {
+    if (form.new_password.length < 6) {
       await notifikasi.peringatan(
         "Peringatan",
         "Password baru minimal 6 karakter."
@@ -123,9 +89,7 @@ export default function UbahSandiAsesor() {
       return;
     }
 
-    if (
-      !form.konfirmasi_password
-    ) {
+    if (!form.confirm_password) {
       await notifikasi.peringatan(
         "Peringatan",
         "Konfirmasi password wajib diisi."
@@ -133,10 +97,7 @@ export default function UbahSandiAsesor() {
       return;
     }
 
-    if (
-      form.password_baru !==
-      form.konfirmasi_password
-    ) {
+    if (form.new_password !== form.confirm_password) {
       await notifikasi.peringatan(
         "Peringatan",
         "Konfirmasi password tidak sama dengan password baru."
@@ -144,45 +105,54 @@ export default function UbahSandiAsesor() {
       return;
     }
 
+    const token = localStorage.getItem("token");
+
+    if (!token) {
+      await notifikasi.gagal(
+        "Sesi Berakhir",
+        "Token tidak ditemukan. Silakan login kembali."
+      );
+      navigate("/login", { replace: true });
+      return;
+    }
+
     try {
       setLoading(true);
 
-      await api.put(
-        "/asesor/change-password",
-        {
-          password_lama:
-            form.password_lama,
-          password_baru:
-            form.password_baru,
-          konfirmasi_password:
-            form.konfirmasi_password,
-          old_password:
-            form.password_lama,
-          new_password:
-            form.password_baru,
-          confirm_password:
-            form.konfirmasi_password,
-          passwordBaru:
-            form.password_baru,
-          passwordLama:
-            form.password_lama,
-        }
-      );
+      await api.put("/asesor/change-password", {
+        password_lama: form.old_password,
+        password_baru: form.new_password,
+        konfirmasi_password: form.confirm_password,
+        old_password: form.old_password,
+        new_password: form.new_password,
+        confirm_password: form.confirm_password,
+        passwordBaru: form.new_password,
+        passwordLama: form.old_password,
+      });
 
       resetForm();
-
       await notifikasi.sukses(
         "Berhasil",
-        "Sandi asesor berhasil diperbarui."
+        "Password Asesor berhasil diperbarui. Gunakan password baru saat login berikutnya."
       );
     } catch (err) {
-      console.error(err);
+      console.error("Gagal mengubah password Asesor:", err);
+
+      if (err.response?.status === 401) {
+        await notifikasi.gagal(
+          "Sesi Berakhir",
+          "Sesi login Anda telah berakhir. Silakan login kembali."
+        );
+        localStorage.clear();
+        navigate("/login", { replace: true });
+        return;
+      }
 
       await notifikasi.gagal(
-        "Gagal",
+        "Gagal Mengubah Password",
         err.response?.data?.message ||
           err.response?.data?.error ||
-          "Gagal mengubah sandi asesor."
+          "Gagal mengubah password. Pastikan password lama yang Anda masukkan benar."
       );
     } finally {
       setLoading(false);
@@ -190,375 +160,218 @@ export default function UbahSandiAsesor() {
   };
 
   return (
-    <div className="min-h-screen bg-[#FAFAFA] flex">
+    <div className="flex min-h-screen bg-[#FAFAFA]">
       <SidebarAsesor
         isOpen={sidebarOpen}
         setIsOpen={setSidebarOpen}
+        onLogout={handleLogout}
+        handleLogout={handleLogout}
       />
 
-      <main className="flex-1 overflow-x-hidden p-4 md:p-6 lg:p-8">
-        <div className="mx-auto w-full max-w-[1500px] space-y-5">
-          <section className="overflow-hidden rounded-xl border border-[#071E3D]/10 bg-white shadow-sm">
-            <div className="border-b border-[#071E3D]/10 px-5 py-5 md:px-6">
-              <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-                <div>
-                  <h1 className="text-[24px] font-black text-[#071E3D] md:text-[28px]">
-                    Ubah Sandi Asesor
-                  </h1>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <AsesorNavbar description="Perbarui sandi akun Asesor Anda untuk menjaga keamanan akses." />
 
-                  <p className="mt-1 text-[13px] font-medium text-[#182D4A]/70">
-                    Perbarui sandi akun asesor secara berkala untuk menjaga keamanan akun{" "}
-                    <span className="font-bold text-[#071E3D]">
-                      {displayName}
-                    </span>
-                    .
-                  </p>
+        <main className="flex-1 overflow-x-hidden px-4 pb-8 pt-4 md:px-6 lg:px-8">
+          <div className="mx-auto w-full max-w-[1500px]">
+            <section className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1.2fr)_minmax(340px,0.8fr)]">
+              <form
+                id="form-ubah-password-asesor"
+                onSubmit={handleSubmit}
+                className="overflow-hidden rounded-xl border border-[#071E3D]/10 bg-white shadow-sm"
+              >
+                <div className="border-b-4 border-[#CC6B27] bg-[#071E3D] px-5 py-4 md:px-6">
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                      <h2 className="flex items-center gap-2 text-[16px] font-bold text-white">
+                        <LockKeyhole size={18} className="text-[#CC6B27]" />
+                        Form Ubah Password
+                      </h2>
+                      <p className="mt-1 text-[12px] font-medium text-white/70">
+                        Masukkan password lama dan password baru untuk memperbarui keamanan akun Asesor.
+                      </p>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={resetForm}
+                      disabled={loading}
+                      className="shrink-0 rounded-lg border border-white/20 bg-white/10 px-4 py-2.5 text-[12px] font-bold text-white transition-all hover:border-white hover:bg-white hover:text-[#071E3D] disabled:cursor-not-allowed disabled:border-white/10 disabled:bg-white/5 disabled:text-white/40"
+                    >
+                      <span className="flex items-center justify-center gap-2">
+                        <RefreshCcw size={15} />
+                        Reset
+                      </span>
+                    </button>
+                  </div>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={handleRefresh}
-                  disabled={loading}
-                  className="rounded-lg border border-[#071E3D]/20 bg-white px-4 py-2.5 text-[12px] font-bold text-[#071E3D] shadow-sm transition-all hover:border-[#071E3D] hover:bg-[#071E3D] hover:text-white disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400"
-                >
-                  <span className="flex items-center justify-center gap-2">
-                    {loading ? (
-                      <Loader2
-                        size={15}
-                        className="animate-spin"
-                      />
-                    ) : (
-                      <RefreshCcw
-                        size={15}
-                      />
-                    )}
-                    Refresh
-                  </span>
-                </button>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 gap-4 p-5 md:grid-cols-3 md:p-6">
-              <MiniStat
-                icon={
-                  <LockKeyhole
-                    size={22}
+                <div className="grid grid-cols-1 gap-5 p-5 sm:grid-cols-2 md:p-6">
+                  <PasswordInput
+                    label="Password Lama"
+                    name="old_password"
+                    value={form.old_password}
+                    show={showPassword.old_password}
+                    onChange={handleChange}
+                    onToggle={() => toggleShowPassword("old_password")}
+                    placeholder="Masukkan password lama"
+                    disabled={loading}
                   />
-                }
-                label="Role"
-                value="Asesor"
-              />
 
-              <MiniStat
-                icon={
-                  <ShieldCheck
-                    size={22}
+                  <PasswordInput
+                    label="Password Baru"
+                    name="new_password"
+                    value={form.new_password}
+                    show={showPassword.new_password}
+                    onChange={handleChange}
+                    onToggle={() => toggleShowPassword("new_password")}
+                    placeholder="Masukkan password baru"
+                    disabled={loading}
                   />
-                }
-                label="Keamanan"
-                value="Terproteksi"
-                tone="green"
-              />
 
-              <MiniStat
-                icon={
-                  <BadgeCheck
-                    size={22}
+                  <PasswordStrength strength={passwordStrength} />
+
+                  <PasswordInput
+                    label="Konfirmasi Password Baru"
+                    name="confirm_password"
+                    value={form.confirm_password}
+                    show={showPassword.confirm_password}
+                    onChange={handleChange}
+                    onToggle={() => toggleShowPassword("confirm_password")}
+                    placeholder="Ulangi password baru"
+                    disabled={loading}
                   />
-                }
-                label="Status Form"
-                value={
-                  form.password_baru
-                    ? passwordStrength.label
-                    : "Belum Diisi"
-                }
-              />
-            </div>
-          </section>
 
-          <section className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[1fr_360px]">
-            <form
-              id="form-ubah-sandi"
-              onSubmit={handleSubmit}
-              className="overflow-hidden rounded-xl border border-[#071E3D]/10 bg-white shadow-sm"
-            >
-              <div className="border-b border-[#071E3D]/10 px-5 py-4 md:px-6">
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  {form.confirm_password && (
+                    <div
+                      className={`flex items-center gap-3 rounded-lg border px-4 py-3 text-[12px] font-semibold sm:col-span-2 ${
+                        passwordMatch
+                          ? "border-green-200 bg-green-50 text-green-700"
+                          : "border-red-200 bg-red-50 text-red-600"
+                      }`}
+                    >
+                      {passwordMatch ? (
+                        <BadgeCheck size={17} className="shrink-0" />
+                      ) : (
+                        <ShieldCheck size={17} className="shrink-0" />
+                      )}
+                      <span>
+                        {passwordMatch
+                          ? "Konfirmasi password sudah sesuai"
+                          : "Konfirmasi password belum sama"}
+                      </span>
+                    </div>
+                  )}
+                </div>
+
+                <div className="flex flex-col gap-3 border-t border-[#071E3D]/10 bg-[#FAFAFA] p-5 sm:flex-row sm:items-center sm:justify-between md:p-6">
                   <div>
-                    <h2 className="flex items-center gap-2 text-[16px] font-bold text-[#071E3D]">
-                      <LockKeyhole
-                        size={18}
-                        className="text-[#CC6B27]"
-                      />
-                      Form Ubah Sandi
-                    </h2>
-
-                    <p className="mt-1 text-[12px] font-medium text-[#182D4A]/60">
-                      Masukkan sandi lama dan sandi baru untuk memperbarui keamanan akun.
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-[#182D4A]/50">
+                      Keamanan Akun
+                    </p>
+                    <p className="mt-1 text-[12px] font-medium leading-relaxed text-[#182D4A]/60">
+                      Pastikan password baru sudah benar sebelum menyimpan perubahan.
                     </p>
                   </div>
 
                   <button
-                    type="button"
-                    onClick={resetForm}
+                    type="submit"
                     disabled={loading}
-                    className="rounded-lg border border-[#071E3D]/20 bg-white px-4 py-2.5 text-[12px] font-bold text-[#071E3D] transition-all hover:border-[#071E3D] hover:bg-[#071E3D] hover:text-white disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400"
+                    className="shrink-0 rounded-lg bg-[#CC6B27] px-5 py-2.5 text-[12px] font-bold text-white shadow-sm transition-all hover:bg-[#A8561F] disabled:cursor-not-allowed disabled:bg-slate-300"
                   >
                     <span className="flex items-center justify-center gap-2">
-                      <RefreshCcw
-                        size={15}
-                      />
-                      Reset
+                      {loading ? (
+                        <Loader2 size={15} className="animate-spin" />
+                      ) : (
+                        <Save size={15} />
+                      )}
+                      {loading ? "Menyimpan..." : "Simpan Password"}
                     </span>
                   </button>
                 </div>
-              </div>
+              </form>
 
-              <div className="space-y-5 p-5 md:p-6">
-                <PasswordInput
-                  label="Sandi Lama"
-                  name="password_lama"
-                  value={
-                    form.password_lama
-                  }
-                  show={
-                    showPassword.password_lama
-                  }
-                  onChange={
-                    handleChange
-                  }
-                  onToggle={() =>
-                    toggleShowPassword(
-                      "password_lama"
-                    )
-                  }
-                  placeholder="Masukkan sandi lama"
-                />
-
-                <PasswordInput
-                  label="Sandi Baru"
-                  name="password_baru"
-                  value={
-                    form.password_baru
-                  }
-                  show={
-                    showPassword.password_baru
-                  }
-                  onChange={
-                    handleChange
-                  }
-                  onToggle={() =>
-                    toggleShowPassword(
-                      "password_baru"
-                    )
-                  }
-                  placeholder="Masukkan sandi baru"
-                />
-
-                <PasswordStrength
-                  strength={
-                    passwordStrength
-                  }
-                />
-
-                <PasswordInput
-                  label="Konfirmasi Sandi Baru"
-                  name="konfirmasi_password"
-                  value={
-                    form.konfirmasi_password
-                  }
-                  show={
-                    showPassword.konfirmasi_password
-                  }
-                  onChange={
-                    handleChange
-                  }
-                  onToggle={() =>
-                    toggleShowPassword(
-                      "konfirmasi_password"
-                    )
-                  }
-                  placeholder="Ulangi sandi baru"
-                />
-
-                {form.konfirmasi_password && (
-                  <div
-                    className={`flex items-center gap-3 rounded-lg border px-4 py-3 text-[12px] font-semibold ${
-                      passwordMatch
-                        ? "border-green-200 bg-green-50 text-green-700"
-                        : "border-red-200 bg-red-50 text-red-600"
-                    }`}
-                  >
-                    {passwordMatch ? (
-                      <BadgeCheck
-                        size={17}
-                        className="shrink-0"
-                      />
-                    ) : (
-                      <ShieldCheck
-                        size={17}
-                        className="shrink-0"
-                      />
-                    )}
-
-                    <span>
-                      {passwordMatch
-                        ? "Konfirmasi sandi sudah sesuai"
-                        : "Konfirmasi sandi belum sama"}
-                    </span>
+              <aside className="flex flex-col gap-5">
+                <section className="overflow-hidden rounded-xl border border-[#071E3D]/10 bg-white shadow-sm">
+                  <div className="border-b-4 border-[#CC6B27] bg-[#071E3D] px-5 py-3.5">
+                    <h2 className="flex items-center gap-2 text-[12px] font-bold uppercase tracking-wider text-white">
+                      <ShieldCheck size={17} className="text-[#CC6B27]" />
+                      Tips Keamanan
+                    </h2>
                   </div>
-                )}
-              </div>
 
-              <div className="flex flex-col gap-3 border-t border-[#071E3D]/10 bg-[#FAFAFA] p-5 md:flex-row md:items-center md:justify-between md:p-6">
-                <div>
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-[#182D4A]/50">
-                    Keamanan Akun
+                  <div className="space-y-4 p-5">
+                    <SecurityTip text="Gunakan minimal 6 karakter." />
+                    <SecurityTip text="Gunakan kombinasi huruf besar, huruf kecil, angka, dan simbol." />
+                    <SecurityTip text="Hindari menggunakan nama atau informasi pribadi sebagai password." />
+                    <SecurityTip text="Jangan membagikan password kepada pihak lain." />
+                  </div>
+                </section>
+
+                <section className="rounded-xl border border-[#071E3D]/10 bg-white p-5 shadow-sm">
+                  <div className="flex items-center gap-3">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#CC6B27]/10 text-[#CC6B27]">
+                      <UserCheck size={18} />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-[#182D4A]/50">
+                        Akun Asesor
+                      </p>
+                      <p className="mt-1 truncate text-[13px] font-bold text-[#071E3D]">
+                        {displayName}
+                      </p>
+                    </div>
+                  </div>
+                  <p className="mt-3 text-[11px] font-medium leading-relaxed text-[#182D4A]/60">
+                    Setelah perubahan berhasil, gunakan password baru saat login berikutnya.
                   </p>
-
-                  <p className="mt-1 text-[12px] font-medium leading-relaxed text-[#182D4A]/60">
-                    Pastikan sandi baru sudah benar sebelum menyimpan perubahan.
-                  </p>
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={loading}
-                  className="rounded-lg bg-[#CC6B27] px-5 py-2.5 text-[12px] font-bold text-white shadow-sm transition-all hover:bg-[#A8561F] disabled:cursor-not-allowed disabled:bg-slate-300"
-                >
-                  <span className="flex items-center justify-center gap-2">
-                    {loading ? (
-                      <Loader2
-                        size={15}
-                        className="animate-spin"
-                      />
-                    ) : (
-                      <Save size={15} />
-                    )}
-                    Simpan Sandi
-                  </span>
-                </button>
-              </div>
-            </form>
-
-            <aside className="space-y-5">
-              <section className="overflow-hidden rounded-xl border border-[#071E3D]/10 bg-white shadow-sm">
-                <div className="border-b-4 border-[#CC6B27] bg-[#071E3D] px-5 py-3.5">
-                  <h2 className="flex items-center gap-2 text-[12px] font-bold uppercase tracking-wider text-white">
-                    <ShieldCheck
-                      size={17}
-                      className="text-[#CC6B27]"
-                    />
-                    Tips Keamanan
-                  </h2>
-                </div>
-
-                <div className="space-y-3 p-5">
-                  <SecurityTip text="Gunakan minimal 6 karakter." />
-
-                  <SecurityTip text="Gunakan kombinasi huruf besar, huruf kecil, angka, dan simbol." />
-
-                  <SecurityTip text="Hindari menggunakan nama, tanggal lahir, atau informasi pribadi." />
-
-                  <SecurityTip text="Jangan membagikan sandi kepada pihak lain." />
-                </div>
-              </section>
-
-              <section className="rounded-xl border border-[#071E3D]/10 bg-white p-5 shadow-sm">
-                <div className="flex items-center gap-3">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#CC6B27]/10 text-[#CC6B27]">
-                    <KeyRound
-                      size={18}
-                    />
-                  </div>
-
-                  <div>
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-[#182D4A]/50">
-                      Kekuatan Sandi
-                    </p>
-
-                    <h3 className="mt-0.5 text-[16px] font-black text-[#071E3D]">
-                      {passwordStrength.label}
-                    </h3>
-                  </div>
-                </div>
-
-                <div className="mt-5">
-                  <div className="mb-2 flex items-center justify-between">
-                    <span className="text-[10px] font-semibold text-[#182D4A]/50">
-                      Tingkat keamanan
-                    </span>
-
-                    <span className="text-[10px] font-bold text-[#071E3D]">
-                      {passwordStrength.score}/4
-                    </span>
-                  </div>
-
-                  <div className="h-2 overflow-hidden rounded-lg bg-slate-100">
-                    <div
-                      className={`h-full transition-all ${passwordStrength.colorClass}`}
-                      style={{
-                        width: `${passwordStrength.percent}%`,
-                      }}
-                    />
-                  </div>
-                </div>
-
-                <p className="mt-3 text-[11px] font-medium leading-relaxed text-[#182D4A]/60">
-                  Semakin beragam karakter yang digunakan, semakin kuat tingkat keamanan sandi.
-                </p>
-              </section>
-
-              <section className="rounded-xl border border-[#071E3D]/10 bg-[#FAFAFA] p-5">
-                <div className="flex items-center gap-3">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#CC6B27]/10 text-[#CC6B27]">
-                    <UserIcon />
-                  </div>
-
-                  <div>
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-[#182D4A]/50">
-                      Akun Asesor
-                    </p>
-
-                    <p className="mt-1 text-[13px] font-bold text-[#071E3D]">
-                      {displayName}
-                    </p>
-                  </div>
-                </div>
-
-                <p className="mt-3 text-[11px] font-medium leading-relaxed text-[#182D4A]/60">
-                  Setelah perubahan berhasil, gunakan sandi baru saat login berikutnya.
-                </p>
-              </section>
-            </aside>
-          </section>
-        </div>
-      </main>
+                </section>
+              </aside>
+            </section>
+          </div>
+        </main>
+      </div>
     </div>
   );
 }
 
-function PasswordInput({ label, name, value, show, onChange, onToggle, placeholder }) {
+function PasswordInput({
+  label,
+  name,
+  value,
+  show,
+  onChange,
+  onToggle,
+  placeholder,
+  disabled = false,
+}) {
   return (
     <div>
-      <label className="mb-2 block text-[10px] font-bold uppercase tracking-wider text-[#182D4A]/60">
+      <label
+        htmlFor={name}
+        className="mb-2 block text-[10px] font-bold uppercase tracking-wider text-[#182D4A]/60"
+      >
         {label}
       </label>
 
       <div className="relative">
         <input
+          id={name}
           type={show ? "text" : "password"}
           name={name}
           value={value}
           onChange={onChange}
           placeholder={placeholder}
-          className="w-full rounded-lg border border-[#071E3D]/20 bg-[#FAFAFA] px-3.5 py-3 pr-12 text-[13px] font-medium text-[#071E3D] outline-none transition-all placeholder:text-[#182D4A]/40 focus:border-[#CC6B27] focus:bg-white focus:ring-2 focus:ring-[#CC6B27]/10"
+          autoComplete={name === "old_password" ? "current-password" : "new-password"}
+          disabled={disabled}
+          className="w-full rounded-lg border border-[#071E3D]/20 bg-[#FAFAFA] px-3.5 py-3 pr-12 text-[13px] font-medium text-[#071E3D] outline-none transition-all placeholder:text-[#182D4A]/40 focus:border-[#CC6B27] focus:bg-white focus:ring-2 focus:ring-[#CC6B27]/10 disabled:cursor-not-allowed disabled:opacity-60"
         />
 
         <button
           type="button"
           onClick={onToggle}
-          className="absolute right-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-[#182D4A]/50 transition-all hover:bg-[#CC6B27]/10 hover:text-[#CC6B27]"
+          disabled={disabled}
+          aria-label={show ? `Sembunyikan ${label}` : `Tampilkan ${label}`}
+          className="absolute right-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-[#182D4A]/50 transition-all hover:bg-[#CC6B27]/10 hover:text-[#CC6B27] disabled:cursor-not-allowed"
         >
           {show ? <EyeOff size={17} /> : <Eye size={17} />}
         </button>
@@ -569,30 +382,29 @@ function PasswordInput({ label, name, value, show, onChange, onToggle, placehold
 
 function PasswordStrength({ strength }) {
   return (
-    <div className="rounded-lg border border-[#071E3D]/10 bg-[#FAFAFA] p-4">
-      <div className="flex items-center justify-between gap-4">
-        <div>
-          <p className="text-[10px] font-bold uppercase tracking-wider text-[#182D4A]/50">
-            Kekuatan Sandi
-          </p>
+    <div className="min-w-0">
+      <p className="mb-2 block text-[10px] font-bold uppercase tracking-wider text-[#182D4A]/60">
+        Kekuatan Password
+      </p>
 
-          <p className="mt-1 text-[12px] font-bold text-[#071E3D]">
-            {strength.label}
-          </p>
+      <div className="flex h-[46px] items-center rounded-lg border border-[#071E3D]/20 bg-[#FAFAFA] px-3.5 py-2.5">
+        <div className="min-w-0 flex-1">
+          <div className="mb-1 flex items-center justify-between gap-2">
+            <span className="truncate text-[11px] font-bold text-[#071E3D]">
+              {strength.label}
+            </span>
+            <span className="shrink-0 text-[10px] font-bold text-[#182D4A]/60">
+              {strength.score}/4
+            </span>
+          </div>
+
+          <div className="h-1.5 overflow-hidden rounded-full bg-white">
+            <div
+              className={`h-full rounded-full transition-all ${strength.colorClass}`}
+              style={{ width: `${strength.percent}%` }}
+            />
+          </div>
         </div>
-
-        <span className="text-[11px] font-bold text-[#182D4A]/60">
-          {strength.score}/4
-        </span>
-      </div>
-
-      <div className="mt-3 h-2 overflow-hidden rounded-lg bg-white">
-        <div
-          className={`h-full transition-all ${strength.colorClass}`}
-          style={{
-            width: `${strength.percent}%`,
-          }}
-        />
       </div>
     </div>
   );
@@ -604,7 +416,6 @@ function SecurityTip({ text }) {
       <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#CC6B27]/10 text-[#CC6B27]">
         <BadgeCheck size={15} />
       </div>
-
       <p className="text-[12px] font-medium leading-relaxed text-[#182D4A]/70">
         {text}
       </p>
@@ -612,68 +423,13 @@ function SecurityTip({ text }) {
   );
 }
 
-function MiniStat({ icon, label, value, tone = "orange" }) {
-  const tones = {
-    orange: "bg-[#CC6B27]/10 text-[#CC6B27]",
-    green: "bg-green-50 text-green-600",
-    blue: "bg-blue-50 text-blue-600",
-  };
-
-  return (
-    <div className="flex items-center gap-4 rounded-xl border border-[#071E3D]/10 bg-white p-5 shadow-sm">
-      <div className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-lg ${tones[tone] || tones.orange}`}>
-        {icon}
-      </div>
-
-      <div className="min-w-0">
-        <p className="text-[10px] font-bold uppercase tracking-widest text-[#182D4A]/60">
-          {label}
-        </p>
-
-        <p className="mt-1 truncate text-[19px] font-black text-[#071E3D]">
-          {value}
-        </p>
-      </div>
-    </div>
-  );
-}
-
-function UserIcon() {
-  return (
-    <svg
-      width="18"
-      height="18"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M20 21a8 8 0 0 0-16 0" />
-      <circle cx="12" cy="7" r="4" />
-    </svg>
-  );
-}
-
 function getPasswordStrength(password) {
   let score = 0;
 
-  if (password.length >= 6) {
-    score += 1;
-  }
-
-  if (/[A-Z]/.test(password)) {
-    score += 1;
-  }
-
-  if (/[0-9]/.test(password)) {
-    score += 1;
-  }
-
-  if (/[^A-Za-z0-9]/.test(password)) {
-    score += 1;
-  }
+  if (password.length >= 6) score += 1;
+  if (/[A-Z]/.test(password)) score += 1;
+  if (/[0-9]/.test(password)) score += 1;
+  if (/[^A-Za-z0-9]/.test(password)) score += 1;
 
   if (!password) {
     return {
@@ -724,7 +480,14 @@ function getDisplayName() {
     const storedUser = localStorage.getItem("user");
     const user = storedUser ? JSON.parse(storedUser) : null;
 
-    return user?.nama || user?.nama_lengkap || user?.username || user?.name || "Asesor";
+    return (
+      user?.nama_lengkap ||
+      user?.nama_asesor ||
+      user?.nama ||
+      user?.name ||
+      user?.username ||
+      "Asesor"
+    );
   } catch {
     return "Asesor";
   }
