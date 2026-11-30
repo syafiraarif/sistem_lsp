@@ -327,61 +327,44 @@ function SkemaCard({ item, index }) {
 
   return (
     <article className="overflow-hidden rounded-xl border border-[#071E3D]/10 bg-white shadow-sm">
-      <div className="border-b border-[#071E3D]/10 px-5 py-5 md:px-6">
-        <div className="flex items-center gap-4">
-          <div className="flex w-11 shrink-0 items-center justify-center">
-            <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-[#CC6B27]/10 text-[#CC6B27]">
-              <FileSearch size={21} />
-            </div>
-          </div>
-
-          <div className="w-px self-stretch shrink-0 bg-[#071E3D]/10" />
-
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-[#CC6B27]">
-                {kodeSkema}
-              </span>
-
-              <span className="rounded-md bg-[#071E3D]/5 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#182D4A]/70">
-                {jenisSkema}
-              </span>
-
-              <StatusBadge status={status} />
-            </div>
-
-            <h3 className="mt-2 line-clamp-2 text-[18px] font-black leading-snug text-[#071E3D] md:text-[20px]">
-              {judulSkema}
-            </h3>
-
-            {(levelKkni || bidang) && (
-              <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] font-bold uppercase tracking-wider text-[#182D4A]/55">
-                {levelKkni && <span>LEVEL KKNI {levelKkni}</span>}
-                {bidang && <span>BIDANG {bidang}</span>}
+      <div className="px-5 py-5 md:px-6">
+        <div className="flex flex-col gap-5 xl:flex-row xl:items-center xl:justify-between">
+          <div className="flex min-w-0 items-center gap-4">
+            <div className="flex w-11 shrink-0 items-center justify-center">
+              <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-[#CC6B27]/10 text-[#CC6B27]">
+                <FileSearch size={21} />
               </div>
-            )}
+            </div>
+
+            <div className="w-px shrink-0 self-stretch bg-[#071E3D]/10" />
+
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-[#CC6B27]">
+                  {kodeSkema}
+                </span>
+
+                <span className="rounded-md bg-[#071E3D]/5 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#182D4A]/70">
+                  {jenisSkema}
+                </span>
+
+                <StatusBadge status={status} />
+              </div>
+
+              <h3 className="mt-2 line-clamp-2 text-[18px] font-black leading-snug text-[#071E3D] md:text-[20px]">
+                {judulSkema}
+              </h3>
+
+              {(levelKkni || bidang) && (
+                <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] font-bold uppercase tracking-wider text-[#182D4A]/55">
+                  {levelKkni && <span>LEVEL KKNI {levelKkni}</span>}
+                  {bidang && <span>BIDANG {bidang}</span>}
+                </div>
+              )}
+            </div>
           </div>
-        </div>
-      </div>
 
-      <div className="bg-[#FAFAFA] px-5 py-4 md:px-6">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-          <div>
-            <p className="text-[10px] font-bold uppercase tracking-wider text-[#182D4A]/50">
-              Instrumen Skema
-            </p>
-
-            <p className="mt-1 text-[13px] font-bold text-[#071E3D]">
-              Kelola dokumen FR.IA pada skema ini.
-            </p>
-
-            <p className="mt-0.5 text-[11px] font-medium text-[#182D4A]/60">
-              Pilih instrumen yang ingin dibuat atau
-              ditinjau.
-            </p>
-          </div>
-
-          <div className="flex flex-col gap-2 sm:flex-row">
+          <div className="flex flex-wrap items-center gap-2 pl-[60px] xl:shrink-0 xl:pl-0">
             <ActionButton
               icon={<FileQuestion size={15} />}
               label="FR.IA.02"

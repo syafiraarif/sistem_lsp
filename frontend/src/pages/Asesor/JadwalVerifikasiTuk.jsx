@@ -315,8 +315,8 @@ export default function JadwalVerifikasiTuk() {
             />
           </div>
 
-          <section className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[380px_1fr] print:block print:w-full">
-            <aside className="overflow-hidden rounded-xl border border-[#071E3D]/10 bg-white shadow-sm print:hidden">
+          <section className="grid grid-cols-1 items-stretch gap-5 xl:grid-cols-[380px_1fr] print:block print:w-full">
+            <aside className="flex h-full flex-col overflow-hidden rounded-xl border border-[#071E3D]/10 bg-white shadow-sm print:hidden">
               <div className="border-b-4 border-[#CC6B27] bg-[#071E3D] px-5 py-3.5">
                 <h2 className="flex items-center gap-2 text-[12px] font-bold uppercase tracking-wider text-white">
                   <CalendarDays size={17} className="text-[#CC6B27]" />
@@ -354,7 +354,7 @@ export default function JadwalVerifikasiTuk() {
                 </div>
               </div>
 
-              <div className="p-4">
+              <div className="flex-1 p-4">
                 {paginatedJadwal.length === 0 ? (
                   <EmptySmall
                     title="Jadwal tidak ditemukan"
@@ -412,14 +412,14 @@ export default function JadwalVerifikasiTuk() {
             </aside>
 
             <section className="overflow-hidden rounded-xl border border-[#071E3D]/10 bg-white shadow-sm print:rounded-none print:border-none print:shadow-none print:w-full print:overflow-visible">
-              <div className="flex flex-col gap-4 border-b border-[#071E3D]/10 px-5 py-4 md:px-6 lg:flex-row lg:items-center lg:justify-between print:hidden">
+              <div className="flex flex-col gap-4 border-b-4 border-[#CC6B27] bg-[#071E3D] px-5 py-3.5 md:px-6 lg:flex-row lg:items-center lg:justify-between print:hidden">
                 <div>
-                  <h2 className="flex items-center gap-2 text-[17px] font-bold text-[#071E3D]">
+                  <h2 className="flex items-center gap-2 text-[17px] font-bold text-white">
                     <ClipboardCheck size={18} className="text-[#CC6B27]" />
                     Form Ceklist Verifikasi TUK
                   </h2>
 
-                  <p className="mt-1 text-[12px] font-medium text-[#182D4A]/60">
+                  <p className="mt-1 text-[12px] font-medium text-white/70">
                     {selectedJadwal ? getJadwalTitle(selectedJadwal) : "Pilih jadwal terlebih dahulu."}
                   </p>
                 </div>

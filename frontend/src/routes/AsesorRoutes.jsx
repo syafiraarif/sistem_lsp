@@ -1,5 +1,6 @@
 import React from "react";
 import { Routes, Route, Navigate } from "react-router-dom";
+import AsesorInstrumentLayout from "../layouts/AsesorInstrumentLayout";
 
 import DashboardAsesor from "../pages/Asesor/DashboardAsesor";
 import ProfileAsesor from "../pages/Asesor/ProfileAsesor";
@@ -52,9 +53,30 @@ export default function AsesorRoutes() {
       <Route path="verifikasi-tuk" element={<JadwalVerifikasiTuk />} />
       <Route path="skema" element={<SkemaAsesor />} />
       <Route path="skema/:id_skema" element={<SkemaAsesorDetail />} />
-      <Route path="skema/:id_skema/fr-ia02" element={<FRIA02 />} />
-      <Route path="skema/:id_skema/fr-ia03" element={<FRIA03Komite />} />
-      <Route path="skema/:id_skema/paket-soal" element={<FRIA05 />} />
+      <Route
+        path="skema/:id_skema/fr-ia02"
+        element={
+          <AsesorInstrumentLayout description="Kelola instrumen FR.IA.02 untuk tugas praktik demonstrasi pada skema sertifikasi.">
+            <FRIA02 />
+          </AsesorInstrumentLayout>
+        }
+      />
+      <Route
+        path="skema/:id_skema/fr-ia03"
+        element={
+          <AsesorInstrumentLayout description="Kelola instrumen FR.IA.03 untuk pertanyaan pendukung observasi pada skema sertifikasi.">
+            <FRIA03Komite />
+          </AsesorInstrumentLayout>
+        }
+      />
+      <Route
+        path="skema/:id_skema/paket-soal"
+        element={
+          <AsesorInstrumentLayout description="Kelola paket soal FR.IA.05 untuk pertanyaan tertulis pilihan ganda.">
+            <FRIA05 />
+          </AsesorInstrumentLayout>
+        }
+      />
       <Route path="komite-teknis" element={<JadwalKomiteTeknis />} />
       <Route path="fr-ia01/:id_jadwal/:id_peserta" element={<FRIA01Asesor />} />
       <Route path="fr-ia02/:id_jadwal/:id_peserta" element={<FRIA02Asesor />} />
