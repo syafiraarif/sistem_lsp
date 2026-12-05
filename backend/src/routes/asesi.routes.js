@@ -105,23 +105,16 @@ router.put(
 );
 
 /* =========================
-PEMBAYARAN
+PEMBAYARAN (MIDTRANS)
 ========================= */
-
 router.get(
   "/pembayaran/:id_skema/detail",
   pembayaranController.getDetailPembayaran
 );
 
 router.post(
-  "/pembayaran/submit",
-  pembayaranController.submitPembayaran
-);
-
-router.put(
-  "/pembayaran/:id_pembayaran/upload-bukti",
-  uploadMiddleware,
-  pembayaranController.uploadBuktiBayar
+  "/pembayaran/create-transaction",
+  pembayaranController.createMidtransTransaction
 );
 
 router.get(

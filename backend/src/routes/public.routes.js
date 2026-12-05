@@ -12,6 +12,9 @@ const tukCtrl = require("../controllers/public/tukTempat.controller");
 const jadwalCtrl = require("../controllers/public/jadwal.controller");
 const asesorController = require("../controllers/public/asesor.controller");
 const feedbackController = require("../controllers/public/feedback.controller");
+const midtransWebhookController = require("../controllers/public/midtransWebhook.controller");
+
+router.post("/midtrans/notification", midtransWebhookController.handleNotification);
 
 router.post("/feedback", feedbackController.create);
 router.get("/feedback/active", feedbackController.getActiveFeedback);

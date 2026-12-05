@@ -198,8 +198,7 @@ router.delete("/unit-kuk/:id", elemenKukController.deleteKuk);
 
 // ======================= PEMBAYARAN =======================
 router.get("/pembayaran", pembayaranController.getAll);
-router.put("/pembayaran/:id/approve", pembayaranController.approve);
-router.put("/pembayaran/:id/reject", pembayaranController.reject);
+router.put("/pembayaran/:id/sync", pembayaranController.syncMidtransStatus);
 
 // ======================= MASTER SOAL FR.IA.05 (ADMIN) =======================
 // Get Master Bank Soal berdasarkan ID Skema

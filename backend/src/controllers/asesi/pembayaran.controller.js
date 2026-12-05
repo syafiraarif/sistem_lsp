@@ -1,44 +1,19 @@
 const { Op } = require("sequelize");
+const { snap, coreApi } = require("../../config/midtrans");
 
 const Skema = require("../../models/skema.model");
 const BiayaUji = require("../../models/biayaUji.model");
-const TujuanTransfer = require("../../models/tujuanPembayaran.model");
 const Pembayaran = require("../../models/pembayaran.model");
 const PesertaJadwal = require("../../models/pesertaJadwal.model");
 const Jadwal = require("../../models/jadwal.model");
+const User = require("../../models/user.model");
+const ProfileAsesi = require("../../models/profileAsesi.model");
 const response = require("../../utils/response.util");
-
-/* ===============================
-HELPER
-================================ */
 
 const safeNumber = (value) => {
   if (value === undefined || value === null || value === "") return null;
-
   const parsed = Number(value);
   return Number.isNaN(parsed) ? null : parsed;
-};
-
-const normalizeMetode = (value) => {
-  return String(value || "").trim();
-};
-
-const normalizeJalur = (metode, jalur) => {
-  if (metode === "tunai") return "tunai";
-  if (metode === "qris") return "qris";
-  if (metode === "virtual_account") return "virtual_account";
-
-  return String(jalur || "").trim();
-};
-
-const formatTujuanTransfer = (item) => {
-  return {
-    id_tujuan_transfer: item.id_tujuan || item.id_tujuan_transfer || item.id,
-    nama_bank: item.bank || item.nama_bank || "-",
-    nomor_rekening: item.nomor_rekening || "-",
-    atas_nama: item.nama_tujuan || item.atas_nama || "-",
-    status: item.status,
-  };
 };
 
 const findPesertaByUserAndSkema = async ({ id_user, id_skema, id_peserta = null }) => {
@@ -51,83 +26,51 @@ const findPesertaByUserAndSkema = async ({ id_user, id_skema, id_peserta = null 
       {
         model: Jadwal,
         as: "jadwal",
-        where: {
-          id_skema,
-        },
+        where: { id_skema },
       },
     ],
     order: [["id_peserta", "DESC"]],
   });
 };
 
-const buildBelumBayarPayload = ({ id_user, id_peserta = null, id_skema }) => {
-  return {
-    id_pembayaran: null,
-    id_user: id_user || null,
-    id_peserta: id_peserta || null,
-    id_skema: safeNumber(id_skema),
-    status: "belum bayar",
-    metode_pembayaran: null,
-    jalur_pembayaran: null,
-    nominal: 0,
-    waktu_batas: null,
-    waktu_pembayaran: null,
-    bukti_bayar: null,
-    catatan_admin: null,
-  };
-};
+const buildBelumBayarPayload = ({ id_user, id_peserta = null, id_skema }) => ({
+  id_pembayaran: null,
+  order_id: null,
+  id_user: id_user || null,
+  id_peserta: id_peserta || null,
+  id_skema: safeNumber(id_skema),
+  status: "belum bayar",
+  metode_pembayaran: null,
+  nominal: 0,
+  snap_token: null,
+  snap_redirect_url: null,
+  waktu_batas: null,
+  waktu_pembayaran: null,
+});
 
 /* ===============================
-GET DETAIL PEMBAYARAN
+1. GET DETAIL PEMBAYARAN
 GET /api/asesi/pembayaran/:id_skema/detail
 ================================ */
-
 exports.getDetailPembayaran = async (req, res) => {
   try {
     const { id_skema } = req.params;
-
-    if (!id_skema) {
-      return response.error(res, "ID skema wajib diisi", 400);
-    }
+    if (!id_skema) return response.error(res, "ID skema wajib diisi", 400);
 
     const skema = await Skema.findByPk(id_skema, {
       attributes: ["id_skema", "judul_skema", "kode_skema"],
     });
-
-    if (!skema) {
-      return response.error(res, "Skema tidak ditemukan", 404);
-    }
+    if (!skema) return response.error(res, "Skema tidak ditemukan", 404);
 
     const biaya = await BiayaUji.findOne({
-      where: {
-        id_skema,
-      },
+      where: { id_skema },
       order: [["id_biaya", "DESC"]],
-    });
-
-    const tujuanTransfer = await TujuanTransfer.findAll({
-      where: {
-        status: "aktif",
-      },
-      order: [["id_tujuan", "ASC"]],
     });
 
     return response.success(res, "Detail pembayaran", {
       skema: skema.judul_skema,
       kode_skema: skema.kode_skema,
       harga: Number(biaya?.nominal || 0),
-      tujuan_transfer: tujuanTransfer.map(formatTujuanTransfer),
-      qris: {
-        enabled: true,
-        image_url: "/uploads/qris/qris.png",
-        atas_nama: "LSP",
-      },
-      virtual_account: {
-        enabled: true,
-        nomor_va: `8808${String(id_skema).padStart(6, "0")}`,
-        nama_bank: "Virtual Account",
-        atas_nama: "LSP",
-      },
     });
   } catch (err) {
     console.error("GET DETAIL PEMBAYARAN ERROR:", err);
@@ -136,244 +79,133 @@ exports.getDetailPembayaran = async (req, res) => {
 };
 
 /* ===============================
-SUBMIT PEMBAYARAN
-POST /api/asesi/pembayaran/submit
+2. BUAT TRANSAKSI MIDTRANS SNAP
+POST /api/asesi/pembayaran/create-transaction
 ================================ */
-
-exports.submitPembayaran = async (req, res) => {
+exports.createMidtransTransaction = async (req, res) => {
   try {
     const id_user = req.user.id_user;
     const id_skema = safeNumber(req.body.id_skema);
     const id_peserta = safeNumber(req.body.id_peserta);
-    const metode_pembayaran = normalizeMetode(req.body.metode_pembayaran);
-    const jalur_pembayaran = normalizeJalur(
-      metode_pembayaran,
-      req.body.jalur_pembayaran
-    );
-    const id_tujuan_transfer = safeNumber(req.body.id_tujuan_transfer);
 
-    if (!id_skema || !metode_pembayaran) {
-      return response.error(
-        res,
-        "ID skema dan metode pembayaran wajib diisi",
-        400
-      );
-    }
-
-    const allowedMetode = [
-      "tunai",
-      "transfer_rekening",
-      "qris",
-      "virtual_account",
-    ];
-
-    if (!allowedMetode.includes(metode_pembayaran)) {
-      return response.error(res, "Metode pembayaran tidak valid", 400);
-    }
-
-    const allowedJalur = [
-      "tunai",
-      "m-banking",
-      "atm",
-      "e-wallet",
-      "qris",
-      "virtual_account",
-    ];
-
-    if (!allowedJalur.includes(jalur_pembayaran)) {
-      return response.error(res, "Jalur pembayaran tidak valid", 400);
-    }
-
-    if (metode_pembayaran === "transfer_rekening") {
-      if (!jalur_pembayaran || !id_tujuan_transfer) {
-        return response.error(
-          res,
-          "Jalur pembayaran dan tujuan transfer wajib untuk transfer rekening",
-          400
-        );
-      }
-
-      const tujuan = await TujuanTransfer.findOne({
-        where: {
-          id_tujuan: id_tujuan_transfer,
-          status: "aktif",
-        },
-      });
-
-      if (!tujuan) {
-        return response.error(res, "Tujuan transfer tidak ditemukan", 404);
-      }
+    if (!id_skema) {
+      return response.error(res, "ID skema wajib diisi", 400);
     }
 
     const skema = await Skema.findByPk(id_skema);
+    if (!skema) return response.error(res, "Skema tidak ditemukan", 404);
 
-    if (!skema) {
-      return response.error(res, "Skema tidak ditemukan", 404);
-    }
-
-    const peserta = await findPesertaByUserAndSkema({
-      id_user,
-      id_skema,
-      id_peserta,
-    });
-
+    const peserta = await findPesertaByUserAndSkema({ id_user, id_skema, id_peserta });
     if (!peserta) {
-      return response.error(
-        res,
-        "Kamu belum memilih jadwal untuk skema ini",
-        400
-      );
+      return response.error(res, "Kamu belum memilih jadwal untuk skema ini", 400);
     }
 
     const biaya = await BiayaUji.findOne({
-      where: {
-        id_skema,
-      },
+      where: { id_skema },
       order: [["id_biaya", "DESC"]],
     });
-
-    if (!biaya) {
-      return response.error(res, "Harga untuk skema tidak ditemukan", 404);
+    if (!biaya || Number(biaya.nominal) <= 0) {
+      return response.error(res, "Biaya uji untuk skema ini belum diatur", 404);
     }
 
+    // Cek transaksi aktif yang sudah ada
     const existing = await Pembayaran.findOne({
       where: {
         id_user,
         id_peserta: peserta.id_peserta,
         id_skema,
-        status: {
-          [Op.in]: ["pending", "menunggu_validasi", "paid"],
-        },
+        status: { [Op.in]: ["pending", "paid"] },
       },
       order: [["id_pembayaran", "DESC"]],
     });
 
     if (existing) {
-      return response.error(
-        res,
-        existing.status === "paid"
-          ? "Pembayaran sudah diterima admin"
-          : "Pembayaran sudah diajukan dan sedang menunggu validasi admin",
-        409
-      );
+      if (existing.status === "paid") {
+        return response.error(res, "Pembayaran untuk jadwal ini sudah lunas", 409);
+      }
+
+      if (existing.snap_token && existing.waktu_batas && new Date(existing.waktu_batas) > new Date()) {
+        return response.success(res, "Melanjutkan transaksi pembayaran yang aktif", existing);
+      } else {
+        await existing.update({ status: "expired" });
+      }
     }
 
+    // Ambil data profil asesi untuk Customer Details Midtrans
+    const user = await User.findByPk(id_user, {
+      include: [{ model: ProfileAsesi, as: "profileAsesi" }],
+    });
+
+    const grossAmount = Math.round(Number(biaya.nominal));
+    const orderId = `LSP-${peserta.id_peserta}-${Date.now()}`;
+    const waktuBatas = new Date(Date.now() + 24 * 60 * 60 * 1000); // 24 jam
+
+    const parameter = {
+      transaction_details: {
+        order_id: orderId,
+        gross_amount: grossAmount,
+      },
+      item_details: [
+        {
+          id: `SKEMA-${skema.id_skema}`,
+          price: grossAmount,
+          quantity: 1,
+          name: `Uji Kompetensi: ${skema.judul_skema}`.substring(0, 50),
+        },
+      ],
+      customer_details: {
+        first_name: user?.profileAsesi?.nama_lengkap || user?.username || "Asesi LSP",
+        email: user?.email || "asesi@lsp.id",
+        phone: user?.profileAsesi?.no_hp || "08123456789",
+      },
+      expiry: {
+        unit: "hours",
+        duration: 24,
+      },
+    };
+
+    // Jika APP_URL diisi di backend/.env (misal URL ngrok atau domain deploy),
+    // arahkan webhook khusus transaksi LSP ini tanpa mengganggu web lain di akun Midtrans yang sama
+    const options = process.env.APP_URL
+      ? {
+          headers: {
+            "X-Override-Notification": `${process.env.APP_URL}/api/public/midtrans/notification`,
+          },
+        }
+      : undefined;
+
+    const transaction = await snap.createTransaction(parameter, options);
+
     const pembayaran = await Pembayaran.create({
+      order_id: orderId,
       id_user,
       id_peserta: peserta.id_peserta,
       id_skema,
-      metode_pembayaran,
-      jalur_pembayaran,
-      id_tujuan_transfer:
-        metode_pembayaran === "transfer_rekening" ? id_tujuan_transfer : null,
-      nominal: biaya.nominal,
-      status:
-        metode_pembayaran === "tunai" ? "menunggu_validasi" : "pending",
-      waktu_pembayaran: new Date(),
-      waktu_batas: new Date(Date.now() + 24 * 60 * 60 * 1000),
+      metode_pembayaran: "midtrans_snap",
+      nominal: grossAmount,
+      snap_token: transaction.token,
+      snap_redirect_url: transaction.redirect_url,
+      status: "pending",
+      waktu_batas: waktuBatas,
     });
 
-    return response.success(res, "Pembayaran berhasil dibuat", {
-      id_pembayaran: pembayaran.id_pembayaran,
-      id_user: pembayaran.id_user,
-      id_peserta: pembayaran.id_peserta,
-      id_skema: pembayaran.id_skema,
-      status: pembayaran.status,
-      metode_pembayaran: pembayaran.metode_pembayaran,
-      jalur_pembayaran: pembayaran.jalur_pembayaran,
-      nominal: pembayaran.nominal,
-      waktu_batas: pembayaran.waktu_batas,
-      waktu_pembayaran: pembayaran.waktu_pembayaran,
-    });
+    return response.success(res, "Transaksi Midtrans berhasil dibuat", pembayaran);
   } catch (err) {
-    console.error("SUBMIT PEMBAYARAN ERROR:", err);
-    return response.error(res, err.message);
+    console.error("CREATE MIDTRANS TRANSACTION ERROR:", err);
+    return response.error(res, err.message || "Gagal membuat transaksi pembayaran", 500);
   }
 };
 
 /* ===============================
-UPLOAD BUKTI BAYAR
-PUT /api/asesi/pembayaran/:id_pembayaran/upload-bukti
-================================ */
-
-exports.uploadBuktiBayar = async (req, res) => {
-  try {
-    const id_user = req.user.id_user;
-    const { id_pembayaran } = req.params;
-
-    const pembayaran = await Pembayaran.findOne({
-      where: {
-        id_pembayaran,
-        id_user,
-      },
-    });
-
-    if (!pembayaran) {
-      return response.error(res, "Pembayaran tidak ditemukan", 404);
-    }
-
-    if (pembayaran.status === "paid") {
-      return response.error(res, "Pembayaran sudah divalidasi admin", 400);
-    }
-
-    if (pembayaran.status === "menunggu_validasi") {
-      return response.error(
-        res,
-        "Bukti pembayaran sudah diupload dan sedang menunggu validasi admin",
-        400
-      );
-    }
-
-    const file = req.files?.bukti_bayar?.[0];
-
-    if (!file) {
-      return response.error(res, "Bukti pembayaran wajib diupload", 400);
-    }
-
-    const filePath = file.path.replace(/\\/g, "/");
-
-    await pembayaran.update({
-      status: "menunggu_validasi",
-      bukti_bayar: filePath,
-      waktu_pembayaran: new Date(),
-    });
-
-    return response.success(
-      res,
-      "Bukti bayar berhasil diupload. Menunggu validasi admin.",
-      {
-        id_pembayaran: pembayaran.id_pembayaran,
-        id_user: pembayaran.id_user,
-        id_peserta: pembayaran.id_peserta,
-        id_skema: pembayaran.id_skema,
-        status: pembayaran.status,
-        metode_pembayaran: pembayaran.metode_pembayaran,
-        jalur_pembayaran: pembayaran.jalur_pembayaran,
-        nominal: pembayaran.nominal,
-        bukti_bayar: pembayaran.bukti_bayar,
-        waktu_pembayaran: pembayaran.waktu_pembayaran,
-        waktu_batas: pembayaran.waktu_batas,
-      }
-    );
-  } catch (err) {
-    console.error("UPLOAD BUKTI BAYAR ERROR:", err);
-    return response.error(res, err.message);
-  }
-};
-
-/* ===============================
-GET STATUS PEMBAYARAN
+3. GET STATUS PEMBAYARAN (+ AUTO SYNC KE MIDTRANS JIKA PENDING)
 GET /api/asesi/pembayaran/:id_skema/status
 ================================ */
-
 exports.getStatusPembayaran = async (req, res) => {
   try {
     const id_user = req.user.id_user;
     const id_skema = safeNumber(req.params.id_skema);
 
-    if (!id_skema) {
-      return response.error(res, "ID skema wajib diisi", 400);
-    }
+    if (!id_skema) return response.error(res, "ID skema wajib diisi", 400);
 
     const requestedPesertaId = safeNumber(req.query.id_peserta);
     const peserta = await findPesertaByUserAndSkema({
@@ -386,11 +218,7 @@ exports.getStatusPembayaran = async (req, res) => {
       return response.success(
         res,
         "Belum memilih jadwal untuk skema ini",
-        buildBelumBayarPayload({
-          id_user,
-          id_peserta: null,
-          id_skema,
-        })
+        buildBelumBayarPayload({ id_user, id_peserta: null, id_skema })
       );
     }
 
@@ -407,32 +235,42 @@ exports.getStatusPembayaran = async (req, res) => {
       return response.success(
         res,
         "Belum ada pembayaran untuk skema ini",
-        buildBelumBayarPayload({
-          id_user,
-          id_peserta: peserta.id_peserta,
-          id_skema,
-        })
+        buildBelumBayarPayload({ id_user, id_peserta: peserta.id_peserta, id_skema })
       );
     }
 
-    return response.success(res, "Status pembayaran", {
-      id_pembayaran: pembayaran.id_pembayaran,
-      id_user: pembayaran.id_user,
-      id_peserta: pembayaran.id_peserta,
-      id_skema: pembayaran.id_skema,
-      status: pembayaran.status || "belum bayar",
-      metode_pembayaran: pembayaran.metode_pembayaran || null,
-      jalur_pembayaran: pembayaran.jalur_pembayaran || null,
-      id_tujuan_transfer: pembayaran.id_tujuan_transfer || null,
-      nominal: pembayaran.nominal || 0,
-      waktu_batas: pembayaran.waktu_batas || null,
-      waktu_pembayaran: pembayaran.waktu_pembayaran || null,
-      bukti_bayar: pembayaran.bukti_bayar || null,
-      catatan_admin: pembayaran.catatan_admin || null,
-    });
+    // Fallback: cek langsung ke server Midtrans jika webhook belum masuk
+    if (pembayaran.status === "pending" && pembayaran.order_id) {
+      try {
+        const midtransStatus = await coreApi.transaction.status(pembayaran.order_id);
+        const txStatus = midtransStatus.transaction_status;
+        const fraudStatus = midtransStatus.fraud_status;
+
+        let newStatus = pembayaran.status;
+        if (txStatus === "capture" || txStatus === "settlement") {
+          if (fraudStatus === "accept" || !fraudStatus) newStatus = "paid";
+        } else if (txStatus === "expire") {
+          newStatus = "expired";
+        } else if (["cancel", "deny"].includes(txStatus)) {
+          newStatus = "cancelled";
+        }
+
+        if (newStatus !== pembayaran.status) {
+          await pembayaran.update({
+            status: newStatus,
+            metode_pembayaran: midtransStatus.payment_type || pembayaran.metode_pembayaran,
+            waktu_pembayaran: newStatus === "paid" ? new Date() : pembayaran.waktu_pembayaran,
+            midtrans_response: JSON.stringify(midtransStatus),
+          });
+        }
+      } catch (syncErr) {
+        // Abaikan jika transaksi belum dipilih metode bayarnya di popup Midtrans (404 dari Midtrans)
+      }
+    }
+
+    return response.success(res, "Status pembayaran", pembayaran);
   } catch (err) {
     console.error("GET STATUS PEMBAYARAN ERROR:", err);
-
     return response.error(res, "Gagal mengambil status pembayaran", 500);
   }
 };

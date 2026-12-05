@@ -9,6 +9,11 @@ const Pembayaran = sequelize.define(
       primaryKey: true,
       autoIncrement: true,
     },
+    order_id: {
+      type: DataTypes.STRING(100),
+      allowNull: false,
+      unique: true,
+    },
     id_user: {
       type: DataTypes.INTEGER,
       allowNull: true,
@@ -22,57 +27,35 @@ const Pembayaran = sequelize.define(
       allowNull: false,
     },
     metode_pembayaran: {
-      type: DataTypes.ENUM(
-        "tunai",
-        "transfer_rekening",
-        "qris",
-        "virtual_account"
-      ),
-      allowNull: false,
-    },
-    jalur_pembayaran: {
-      type: DataTypes.ENUM(
-        "tunai",
-        "m-banking",
-        "atm",
-        "e-wallet",
-        "qris",
-        "virtual_account"
-      ),
+      type: DataTypes.STRING(50),
       allowNull: true,
-    },
-    id_tujuan_transfer: {
-      type: DataTypes.INTEGER,
-      allowNull: true,
+      defaultValue: "midtrans_snap",
     },
     nominal: {
-      type: DataTypes.DECIMAL(10, 2),
+      type: DataTypes.DECIMAL(12, 2),
       allowNull: false,
+    },
+    snap_token: {
+      type: DataTypes.STRING(255),
+      allowNull: true,
+    },
+    snap_redirect_url: {
+      type: DataTypes.TEXT,
+      allowNull: true,
     },
     waktu_pembayaran: {
       type: DataTypes.DATE,
-      defaultValue: DataTypes.NOW,
+      allowNull: true,
     },
     waktu_batas: {
       type: DataTypes.DATE,
       allowNull: true,
     },
     status: {
-      type: DataTypes.ENUM(
-        "pending",
-        "menunggu_validasi",
-        "paid",
-        "ditolak",
-        "expired",
-        "cancelled"
-      ),
+      type: DataTypes.ENUM("pending", "paid", "expired", "cancelled"),
       defaultValue: "pending",
     },
-    bukti_bayar: {
-      type: DataTypes.STRING(255),
-      allowNull: true,
-    },
-    catatan_admin: {
+    midtrans_response: {
       type: DataTypes.TEXT,
       allowNull: true,
     },

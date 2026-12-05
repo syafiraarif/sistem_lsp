@@ -1,5 +1,6 @@
 const Pembayaran = require("../../models/pembayaran.model");
 const Skema = require("../../models/skema.model");
+const { coreApi } = require("../../config/midtrans");
 const response = require("../../utils/response.util");
 
 exports.getAll = async (req, res) => {
@@ -23,54 +24,35 @@ exports.getAll = async (req, res) => {
   }
 };
 
-exports.approve = async (req, res) => {
+exports.syncMidtransStatus = async (req, res) => {
   try {
     const pembayaran = await Pembayaran.findByPk(req.params.id);
-
-    if (!pembayaran) {
-      return response.error(res, "Pembayaran tidak ditemukan", 404);
+    if (!pembayaran || !pembayaran.order_id) {
+      return response.error(res, "Transaksi Midtrans tidak ditemukan", 404);
     }
 
-    if (!["pending", "menunggu_validasi"].includes(pembayaran.status)) {
-      return response.error(res, "Pembayaran sudah diproses", 400);
+    const midtransStatus = await coreApi.transaction.status(pembayaran.order_id);
+    const txStatus = midtransStatus.transaction_status;
+
+    let newStatus = pembayaran.status;
+    if (["capture", "settlement"].includes(txStatus)) {
+      newStatus = "paid";
+    } else if (txStatus === "expire") {
+      newStatus = "expired";
+    } else if (["cancel", "deny"].includes(txStatus)) {
+      newStatus = "cancelled";
     }
 
     await pembayaran.update({
-      status: "paid",
-      catatan_admin: req.body?.catatan_admin || null,
+      status: newStatus,
+      metode_pembayaran: midtransStatus.payment_type || pembayaran.metode_pembayaran,
+      waktu_pembayaran: newStatus === "paid" ? new Date() : pembayaran.waktu_pembayaran,
+      midtrans_response: JSON.stringify(midtransStatus),
     });
 
-    await pembayaran.reload();
-
-    return response.success(res, "Pembayaran berhasil diterima", pembayaran);
+    return response.success(res, `Status disinkronkan: ${newStatus}`, pembayaran);
   } catch (err) {
-    console.error("APPROVE PEMBAYARAN ERROR:", err);
-    return response.error(res, err.message);
-  }
-};
-
-exports.reject = async (req, res) => {
-  try {
-    const pembayaran = await Pembayaran.findByPk(req.params.id);
-
-    if (!pembayaran) {
-      return response.error(res, "Pembayaran tidak ditemukan", 404);
-    }
-
-    if (!["pending", "menunggu_validasi"].includes(pembayaran.status)) {
-      return response.error(res, "Pembayaran sudah diproses", 400);
-    }
-
-    await pembayaran.update({
-      status: "ditolak",
-      catatan_admin: req.body?.catatan_admin || "Pembayaran ditolak admin",
-    });
-
-    await pembayaran.reload();
-
-    return response.success(res, "Pembayaran berhasil ditolak", pembayaran);
-  } catch (err) {
-    console.error("REJECT PEMBAYARAN ERROR:", err);
+    console.error("SYNC MIDTRANS ERROR:", err);
     return response.error(res, err.message);
   }
 };
