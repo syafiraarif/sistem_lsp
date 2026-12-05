@@ -3,6 +3,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import axios from "axios";
 import Swal from "sweetalert2";
 import SidebarAsesor from "../../components/sidebar/SidebarAsesor";
+import AsesorNavbar from "../../components/navbar/AsesorNavbar";
 import {
   CalendarCheck,
   CheckCircle2,
@@ -10,7 +11,6 @@ import {
   FileSignature,
   Loader2,
   MapPin,
-  RefreshCcw,
   ShieldCheck,
   UserRound,
   Users,
@@ -40,6 +40,7 @@ export default function PresensiAsesor() {
   const { id_jadwal } = useParams();
   const navigate = useNavigate();
 
+  const [sidebarOpen, setSidebarOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
 
@@ -56,50 +57,12 @@ export default function PresensiAsesor() {
     return localStorage.getItem("token");
   };
 
-  const getCurrentUser = () => {
-    try {
-      const userData = localStorage.getItem("user");
-
-      if (!userData) {
-        return null;
-      }
-
-      return JSON.parse(userData);
-    } catch (error) {
-      console.error(
-        "Gagal membaca user dari localStorage:",
-        error
-      );
-
-      return null;
-    }
-  };
-
-  const getCurrentUserId = () => {
-    const user = getCurrentUser();
-
-    if (!user) {
-      return null;
-    }
-
-    const id =
-      user.id_user ??
-      user.id ??
-      user.user?.id_user ??
-      user.user?.id;
-
-    return id ? Number(id) : null;
-  };
-
   const getImageSrc = (filePath) => {
     if (!filePath) {
       return "";
     }
 
-    const cleanPath = String(filePath).replace(
-      /\\/g,
-      "/"
-    );
+    const cleanPath = String(filePath).replace(/\\/g, "/");
 
     if (
       cleanPath.startsWith("http://") ||
@@ -108,31 +71,20 @@ export default function PresensiAsesor() {
       return cleanPath;
     }
 
-    const base = API_BASE.replace(
-      /\/api\/?$/,
-      ""
-    );
+    const base = API_BASE.replace(/\/api\/?$/, "");
 
     return `${base}/${cleanPath.replace(/^\/+/, "")}`;
   };
 
   const getProfile = async () => {
-    const response = await api.get(
-      "/asesor/profile"
-    );
+    const response = await api.get("/asesor/profile");
 
-    return (
-      response.data?.data ||
-      response.data ||
-      null
-    );
+    return response.data?.data || response.data || null;
   };
 
   const getPresensi = async () => {
     try {
-      const response = await api.get(
-        `/asesor/presensi/${id_jadwal}`
-      );
+      const response = await api.get(`/asesor/presensi/${id_jadwal}`);
 
       return response.data?.data || null;
     } catch (error) {
@@ -145,14 +97,10 @@ export default function PresensiAsesor() {
   };
 
   const getJadwal = async () => {
-    const response = await api.get(
-      "/asesor/jadwal-saya"
-    );
+    const response = await api.get("/asesor/jadwal-saya");
 
     const responseData =
-      response.data?.data ||
-      response.data ||
-      [];
+      response.data?.data || response.data || [];
 
     const list = Array.isArray(responseData)
       ? responseData
@@ -180,14 +128,8 @@ export default function PresensiAsesor() {
       `/asesor/jadwal/${id_jadwal}/peserta`
     );
 
-    const data =
-      response.data?.data ||
-      response.data ||
-      [];
-
-    const list = Array.isArray(data)
-      ? data
-      : [];
+    const data = response.data?.data || response.data || [];
+    const list = Array.isArray(data) ? data : [];
 
     return {
       all: list,
@@ -195,9 +137,7 @@ export default function PresensiAsesor() {
     };
   };
 
-  const loadData = async (
-    showSuccess = false
-  ) => {
+  const loadData = async (showSuccess = false) => {
     try {
       setLoading(true);
       setError("");
@@ -223,100 +163,45 @@ export default function PresensiAsesor() {
 
       let failedCount = 0;
 
-      if (
-        profileResult.status ===
-        "fulfilled"
-      ) {
-        setProfile(
-          profileResult.value
-        );
+      if (profileResult.status === "fulfilled") {
+        setProfile(profileResult.value);
       } else {
         failedCount += 1;
         setProfile(null);
-        console.error(
-          "PROFILE ERROR:",
-          profileResult.reason
-        );
+        console.error("PROFILE ERROR:", profileResult.reason);
       }
 
-      if (
-        presensiResult.status ===
-        "fulfilled"
-      ) {
-        setPresensi(
-          presensiResult.value
-        );
+      if (presensiResult.status === "fulfilled") {
+        setPresensi(presensiResult.value);
       } else {
         setPresensi(null);
-        console.error(
-          "PRESENSI ERROR:",
-          presensiResult.reason
-        );
+        console.error("PRESENSI ERROR:", presensiResult.reason);
       }
 
-      if (
-        jadwalResult.status ===
-        "fulfilled"
-      ) {
-        setJadwal(
-          jadwalResult.value
-        );
+      if (jadwalResult.status === "fulfilled") {
+        setJadwal(jadwalResult.value);
 
         if (!jadwalResult.value) {
           failedCount += 1;
-          setError(
-            "Data jadwal asesor tidak ditemukan."
-          );
+          setError("Data jadwal asesor tidak ditemukan.");
         }
       } else {
         failedCount += 1;
         setJadwal(null);
-
-        console.error(
-          "JADWAL ERROR:",
-          jadwalResult.reason
-        );
+        console.error("JADWAL ERROR:", jadwalResult.reason);
       }
 
-      if (
-        pesertaResult.status ===
-        "fulfilled"
-      ) {
-        const result =
-          pesertaResult.value || {};
+      if (pesertaResult.status === "fulfilled") {
+        const result = pesertaResult.value || {};
+        const pesertaMilikAsesor = result.milikAsesor || [];
 
-        const semuaPeserta =
-          result.all || [];
-
-        const pesertaMilikAsesor =
-          result.milikAsesor || [];
-
-        setPeserta(
-          pesertaMilikAsesor
-        );
-
-        setJumlahPeserta(
-          pesertaMilikAsesor.length
-        );
-
-        console.log(
-          "Semua peserta:",
-          semuaPeserta
-        );
-
-        console.log(
-          "Peserta milik asesor:",
-          pesertaMilikAsesor
-        );
+        setPeserta(pesertaMilikAsesor);
+        setJumlahPeserta(pesertaMilikAsesor.length);
       } else {
         failedCount += 1;
         setPeserta([]);
         setJumlahPeserta(0);
-
-        console.error(
-          "PESERTA ERROR:",
-          pesertaResult.reason
-        );
+        console.error("PESERTA ERROR:", pesertaResult.reason);
       }
 
       if (showSuccess) {
@@ -328,7 +213,7 @@ export default function PresensiAsesor() {
         } else {
           await notifikasi.peringatan(
             "Data Tidak Lengkap",
-            `${failedCount} data gagal dimuat. Silakan coba Refresh kembali.`
+            `${failedCount} data gagal dimuat.`
           );
         }
       } else if (failedCount > 0) {
@@ -338,10 +223,7 @@ export default function PresensiAsesor() {
         );
       }
     } catch (error) {
-      console.error(
-        "LOAD PRESENSI ERROR:",
-        error
-      );
+      console.error("LOAD PRESENSI ERROR:", error);
 
       const message =
         error.response?.data?.message ||
@@ -350,10 +232,7 @@ export default function PresensiAsesor() {
 
       setError(message);
 
-      await notifikasi.gagal(
-        "Gagal Memuat Data",
-        message
-      );
+      await notifikasi.gagal("Gagal Memuat Data", message);
     } finally {
       setLoading(false);
     }
@@ -367,8 +246,7 @@ export default function PresensiAsesor() {
 
   const handlePresensi = async () => {
     try {
-      const ttdPath =
-        profile?.ttd_path;
+      const ttdPath = profile?.ttd_path;
 
       if (!ttdPath) {
         await notifikasi.peringatan(
@@ -388,40 +266,36 @@ export default function PresensiAsesor() {
         return;
       }
 
-      const confirm =
-        await Swal.fire({
-          icon: "question",
-          title: "Presensi Skema",
-          html: `
-            <div style="font-size:14px; line-height:1.7; text-align:left;">
-              <p style="margin-bottom:8px;">
-                Kamu akan melakukan presensi sebagai
-                <b>Asesor Penguji</b>.
-              </p>
+      const confirm = await Swal.fire({
+        icon: "question",
+        title: "Presensi Skema",
+        html: `
+          <div style="font-size:14px; line-height:1.7; text-align:left;">
+            <p style="margin-bottom:8px;">
+              Kamu akan melakukan presensi sebagai
+              <b>Asesor Penguji</b>.
+            </p>
 
-              <p style="margin-bottom:5px;">
-                <b>Skema:</b> ${namaSkema}
-              </p>
+            <p style="margin-bottom:5px;">
+              <b>Skema:</b> ${namaSkema}
+            </p>
 
-              <p style="margin-bottom:5px;">
-                <b>Tanggal:</b> ${tanggal}
-              </p>
+            <p style="margin-bottom:5px;">
+              <b>Tanggal:</b> ${tanggal}
+            </p>
 
-              <p style="margin-bottom:0;">
-                <b>Peserta:</b> ${jumlahPeserta} peserta
-              </p>
-            </div>
-          `,
-          showCancelButton: true,
-          confirmButtonText:
-            "Ya, Presensi",
-          cancelButtonText: "Batal",
-          confirmButtonColor:
-            "#CC6B27",
-          cancelButtonColor:
-            "#64748B",
-          reverseButtons: true,
-        });
+            <p style="margin-bottom:0;">
+              <b>Peserta:</b> ${jumlahPeserta} peserta
+            </p>
+          </div>
+        `,
+        showCancelButton: true,
+        confirmButtonText: "Ya, Presensi",
+        cancelButtonText: "Batal",
+        confirmButtonColor: "#CC6B27",
+        cancelButtonColor: "#64748B",
+        reverseButtons: true,
+      });
 
       if (!confirm.isConfirmed) {
         return;
@@ -429,59 +303,39 @@ export default function PresensiAsesor() {
 
       setSubmitting(true);
 
-      const response =
-        await api.post(
-          "/asesor/presensi",
-          {
-            id_jadwal:
-              Number(id_jadwal),
-            ttd_path: ttdPath,
-          }
-        );
+      const response = await api.post("/asesor/presensi", {
+        id_jadwal: Number(id_jadwal),
+        ttd_path: ttdPath,
+      });
 
       if (response.data?.success) {
         await loadData(false);
 
         await notifikasi.sukses(
           "Presensi Berhasil",
-          response.data?.message ||
-            "Presensi kamu berhasil disimpan."
+          response.data?.message || "Presensi kamu berhasil disimpan."
         );
       } else {
-        throw new Error(
-          response.data?.message ||
-            "Presensi gagal."
-        );
+        throw new Error(response.data?.message || "Presensi gagal.");
       }
     } catch (error) {
-      console.error(
-        "PRESENSI ERROR:",
-        error
-      );
+      console.error("PRESENSI ERROR:", error);
 
       const message =
         error.response?.data?.message ||
         error.message ||
         "Presensi tidak dapat disimpan.";
 
-      await notifikasi.gagal(
-        "Presensi Gagal",
-        message
-      );
+      await notifikasi.gagal("Presensi Gagal", message);
     } finally {
       setSubmitting(false);
     }
   };
 
   const namaAsesor =
-    profile?.nama_lengkap ||
-    profile?.nama ||
-    "-";
+    profile?.nama_lengkap || profile?.nama || "-";
 
-  const ttdUrl =
-    getImageSrc(
-      profile?.ttd_path
-    );
+  const ttdUrl = getImageSrc(profile?.ttd_path);
 
   const namaSkema =
     jadwal?.skema?.judul_skema ||
@@ -491,9 +345,7 @@ export default function PresensiAsesor() {
     "-";
 
   const kodeSkema =
-    jadwal?.skema?.kode_skema ||
-    jadwal?.kode_skema ||
-    "-";
+    jadwal?.skema?.kode_skema || jadwal?.kode_skema || "-";
 
   const namaTuk =
     jadwal?.tuk?.nama_tuk ||
@@ -502,23 +354,13 @@ export default function PresensiAsesor() {
     "-";
 
   const tanggal =
-    jadwal?.tgl_awal &&
-    jadwal?.tgl_akhir
+    jadwal?.tgl_awal && jadwal?.tgl_akhir
       ? `${formatTanggalSingkat(
           jadwal.tgl_awal
-        )} s/d ${formatTanggalSingkat(
-          jadwal.tgl_akhir
-        )}`
-      : formatTanggalSingkat(
-          jadwal?.tgl_awal ||
-            jadwal?.tgl_akhir
-        );
+        )} s/d ${formatTanggalSingkat(jadwal.tgl_akhir)}`
+      : formatTanggalSingkat(jadwal?.tgl_awal || jadwal?.tgl_akhir);
 
-  const sudahPresensi =
-    Boolean(
-      presensi?.id_presensi ||
-        presensi
-    );
+  const sudahPresensi = Boolean(presensi?.id_presensi || presensi);
 
   const goBack = () => {
     navigate("/asesor/jadwal-saya");
@@ -526,31 +368,32 @@ export default function PresensiAsesor() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#FAFAFA]">
-        <SidebarAsesor
-          isOpen={false}
-          setIsOpen={() => {}}
-        />
+      <div className="min-h-screen bg-[#FAFAFA] flex">
+        <SidebarAsesor isOpen={sidebarOpen} setIsOpen={setSidebarOpen} />
 
-        <main className="flex min-h-screen items-center justify-center p-6">
-          <div className="w-full max-w-md overflow-hidden rounded-xl border border-[#071E3D]/10 bg-white shadow-sm">
-            <div className="border-b-4 border-[#CC6B27] bg-[#071E3D] px-6 py-4">
-              <div className="flex items-center gap-3">
-                <Loader2
-                  size={18}
-                  className="animate-spin text-[#CC6B27]"
-                />
+        <main className="min-w-0 flex-1 overflow-x-hidden">
+          <AsesorNavbar description="Lakukan presensi sebagai asesor penguji untuk jadwal uji kompetensi yang ditugaskan." />
 
-                <h2 className="text-[13px] font-bold uppercase tracking-wider text-white">
-                  Memuat Presensi
-                </h2>
+          <div className="flex min-h-[70vh] items-center justify-center p-6">
+            <div className="w-full max-w-md overflow-hidden rounded-xl border border-[#071E3D]/10 bg-white shadow-sm">
+              <div className="border-b-4 border-[#CC6B27] bg-[#071E3D] px-6 py-4">
+                <div className="flex items-center gap-3">
+                  <Loader2
+                    size={18}
+                    className="animate-spin text-[#CC6B27]"
+                  />
+
+                  <h2 className="text-[13px] font-bold uppercase tracking-wider text-white">
+                    Memuat Presensi
+                  </h2>
+                </div>
               </div>
-            </div>
 
-            <div className="p-8 text-center">
-              <p className="text-[13px] font-medium text-[#182D4A]/70">
-                Sedang mengambil data jadwal, profile, dan peserta asesor.
-              </p>
+              <div className="p-8 text-center">
+                <p className="text-[13px] font-medium text-[#182D4A]/70">
+                  Sedang mengambil data jadwal, profile, dan peserta asesor.
+                </p>
+              </div>
             </div>
           </div>
         </main>
@@ -561,20 +404,16 @@ export default function PresensiAsesor() {
   if (error && !jadwal) {
     return (
       <div className="min-h-screen bg-[#FAFAFA] flex">
-        <SidebarAsesor
-          isOpen={false}
-          setIsOpen={() => {}}
-        />
+        <SidebarAsesor isOpen={sidebarOpen} setIsOpen={setSidebarOpen} />
 
-        <main className="flex-1 overflow-x-hidden p-4 md:p-6 lg:p-8">
-          <div className="mx-auto flex min-h-[70vh] w-full max-w-[1500px] items-center justify-center">
+        <main className="min-w-0 flex-1 overflow-x-hidden">
+          <AsesorNavbar description="Lakukan presensi sebagai asesor penguji untuk jadwal uji kompetensi yang ditugaskan." />
+
+          <div className="mx-auto flex min-h-[70vh] w-full max-w-[1500px] items-center justify-center p-4 md:p-6 lg:p-8">
             <div className="w-full max-w-md overflow-hidden rounded-xl border border-red-100 bg-white shadow-sm">
               <div className="border-b-4 border-red-400 bg-[#071E3D] px-6 py-4">
                 <div className="flex items-center gap-3">
-                  <XCircle
-                    size={19}
-                    className="text-red-400"
-                  />
+                  <XCircle size={19} className="text-red-400" />
 
                   <h2 className="text-[13px] font-bold uppercase tracking-wider text-white">
                     Data Presensi Tidak Tersedia
@@ -604,148 +443,71 @@ export default function PresensiAsesor() {
 
   return (
     <div className="min-h-screen bg-[#FAFAFA] flex">
-      <SidebarAsesor
-        isOpen={false}
-        setIsOpen={() => {}}
-      />
+      <SidebarAsesor isOpen={sidebarOpen} setIsOpen={setSidebarOpen} />
 
-      <main className="flex-1 overflow-x-hidden p-4 md:p-6 lg:p-8">
-        <div className="mx-auto w-full max-w-[1500px] space-y-5">
-          <section className="overflow-hidden rounded-xl border border-[#071E3D]/10 bg-white shadow-sm">
-            <div className="border-b border-[#071E3D]/10 px-5 py-5 md:px-6">
-              <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-                <div>
-                  <h1 className="text-[24px] font-black text-[#071E3D] md:text-[28px]">
-                    Presensi Skema
-                  </h1>
+      <main className="min-w-0 flex-1 overflow-x-hidden">
+        <AsesorNavbar description="Lakukan presensi sebagai asesor penguji untuk jadwal uji kompetensi yang ditugaskan." />
 
-                  <p className="mt-1 text-[13px] font-medium leading-relaxed text-[#182D4A]/70">
-                    Lakukan presensi sebagai asesor penguji untuk jadwal uji kompetensi yang ditugaskan.
-                  </p>
-                </div>
+        <div className="mx-auto w-full max-w-[1500px] space-y-5 px-4 pb-8 pt-4 md:px-6 lg:px-8">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+            <MiniStat
+              icon={<CalendarCheck size={22} />}
+              label="Status Presensi"
+              value={sudahPresensi ? "Sudah Presensi" : "Belum Presensi"}
+              tone={sudahPresensi ? "green" : "orange"}
+            />
 
-                <button
-                  type="button"
-                  onClick={() =>
-                    loadData(true)
-                  }
-                  disabled={loading}
-                  className="rounded-lg border border-[#071E3D]/20 bg-white px-4 py-2.5 text-[12px] font-bold text-[#071E3D] shadow-sm transition-all hover:border-[#071E3D] hover:bg-[#071E3D] hover:text-white disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400"
-                >
-                  <span className="flex items-center justify-center gap-2">
-                    {loading ? (
-                      <Loader2
-                        size={15}
-                        className="animate-spin"
-                      />
-                    ) : (
-                      <RefreshCcw size={15} />
-                    )}
+            <MiniStat
+              icon={<Users size={22} />}
+              label="Peserta"
+              value={`${jumlahPeserta} Peserta`}
+              tone="orange"
+            />
 
-                    Refresh
-                  </span>
-                </button>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 gap-4 p-5 md:grid-cols-3 md:p-6">
-              <MiniStat
-                icon={
-                  <CalendarCheck
-                    size={21}
-                  />
-                }
-                label="Status Presensi"
-                value={
-                  sudahPresensi
-                    ? "Sudah Presensi"
-                    : "Belum Presensi"
-                }
-                tone={
-                  sudahPresensi
-                    ? "green"
-                    : "orange"
-                }
-              />
-
-              <MiniStat
-                icon={
-                  <Users size={21} />
-                }
-                label="Peserta"
-                value={`${jumlahPeserta} Peserta`}
-                tone="orange"
-              />
-
-              <MiniStat
-                icon={
-                  <ShieldCheck
-                    size={21}
-                  />
-                }
-                label="Asesor"
-                value="Asesor Penguji"
-                tone="orange"
-              />
-            </div>
-          </section>
+            <MiniStat
+              icon={<ShieldCheck size={22} />}
+              label="Asesor"
+              value="Asesor Penguji"
+              tone="orange"
+            />
+          </div>
 
           <section className="grid grid-cols-1 gap-5 xl:grid-cols-2">
             <section className="overflow-hidden rounded-xl border border-[#071E3D]/10 bg-white shadow-sm">
               <SectionHeader
-                icon={
-                  <CalendarCheck
-                    size={17}
-                  />
-                }
+                icon={<CalendarCheck size={17} />}
                 title="Informasi Jadwal"
                 subtitle="Detail jadwal uji kompetensi."
               />
 
               <div className="grid grid-cols-1 gap-3 p-5 md:grid-cols-2 md:p-6">
                 <InfoCard
-                  icon={
-                    <ShieldCheck
-                      size={17}
-                    />
-                  }
+                  icon={<ShieldCheck size={17} />}
                   label="Skema Sertifikasi"
                   value={namaSkema}
                 />
 
                 <InfoCard
-                  icon={
-                    <FileSignature
-                      size={17}
-                    />
-                  }
+                  icon={<FileSignature size={17} />}
                   label="Kode Skema"
                   value={kodeSkema}
                 />
 
                 <InfoCard
-                  icon={
-                    <MapPin size={17} />
-                  }
+                  icon={<MapPin size={17} />}
                   label="TUK"
                   value={namaTuk}
                 />
 
                 <InfoCard
-                  icon={
-                    <Clock3 size={17} />
-                  }
+                  icon={<Clock3 size={17} />}
                   label="Tanggal"
                   value={tanggal}
                 />
 
                 <div className="md:col-span-2">
                   <InfoCard
-                    icon={
-                      <UserRound
-                        size={17}
-                      />
-                    }
+                    icon={<UserRound size={17} />}
                     label="Asesor Penguji"
                     value={namaAsesor}
                   />
@@ -753,9 +515,7 @@ export default function PresensiAsesor() {
 
                 <div className="md:col-span-2">
                   <InfoCard
-                    icon={
-                      <Users size={17} />
-                    }
+                    icon={<Users size={17} />}
                     label="Peserta"
                     value={`${jumlahPeserta} peserta`}
                     description={
@@ -770,11 +530,7 @@ export default function PresensiAsesor() {
 
             <section className="overflow-hidden rounded-xl border border-[#071E3D]/10 bg-white shadow-sm">
               <SectionHeader
-                icon={
-                  <FileSignature
-                    size={17}
-                  />
-                }
+                icon={<FileSignature size={17} />}
                 title="Presensi Asesor"
                 subtitle="Presensi menggunakan tanda tangan dari profile asesor."
               />
@@ -782,9 +538,7 @@ export default function PresensiAsesor() {
               <div className="p-5 md:p-6">
                 <div className="flex items-center gap-3">
                   <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#CC6B27]/10 text-[#CC6B27]">
-                    <FileSignature
-                      size={19}
-                    />
+                    <FileSignature size={19} />
                   </div>
 
                   <div>
@@ -886,25 +640,14 @@ export default function PresensiAsesor() {
 
                     <button
                       type="button"
-                      onClick={
-                        handlePresensi
-                      }
-                      disabled={
-                        submitting ||
-                        !ttdUrl ||
-                        jumlahPeserta <= 0
-                      }
+                      onClick={handlePresensi}
+                      disabled={submitting || !ttdUrl || jumlahPeserta <= 0}
                       className="mt-5 flex w-full items-center justify-center gap-2 rounded-lg border border-[#CC6B27] bg-[#CC6B27] px-5 py-3 text-[12px] font-bold text-white shadow-sm transition-all hover:border-[#A8561F] hover:bg-[#A8561F] disabled:cursor-not-allowed disabled:border-slate-300 disabled:bg-slate-300"
                     >
                       {submitting ? (
-                        <Loader2
-                          size={16}
-                          className="animate-spin"
-                        />
+                        <Loader2 size={16} className="animate-spin" />
                       ) : (
-                        <CheckCircle2
-                          size={16}
-                        />
+                        <CheckCircle2 size={16} />
                       )}
 
                       {submitting
@@ -927,53 +670,45 @@ export default function PresensiAsesor() {
             <div className="p-5 md:p-6">
               {jumlahPeserta > 0 ? (
                 <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
-                  {peserta.map(
-                    (item, index) => {
-                      const namaPeserta =
-                        item?.nama_lengkap ||
-                        item?.nama ||
-                        item?.user?.nama_lengkap ||
-                        item?.user?.nama ||
-                        item?.username ||
-                        `Peserta ${index + 1}`;
+                  {peserta.map((item, index) => {
+                    const namaPeserta =
+                      item?.nama_lengkap ||
+                      item?.nama ||
+                      item?.user?.nama_lengkap ||
+                      item?.user?.nama ||
+                      item?.username ||
+                      `Peserta ${index + 1}`;
 
-                      const nik =
-                        item?.nik ||
-                        item?.no_identitas ||
-                        "-";
+                    const nik =
+                      item?.nik || item?.no_identitas || "-";
 
-                      return (
-                        <div
-                          key={`${getPesertaId(
-                            item
-                          )}-${index}`}
-                          className="rounded-lg border border-[#071E3D]/10 bg-[#FAFAFA] p-4"
-                        >
-                          <div className="flex items-start gap-3">
-                            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#CC6B27]/10 text-[#CC6B27]">
-                              <UserRound
-                                size={17}
-                              />
-                            </div>
+                    return (
+                      <div
+                        key={`${getPesertaId(item)}-${index}`}
+                        className="rounded-lg border border-[#071E3D]/10 bg-[#FAFAFA] p-4"
+                      >
+                        <div className="flex items-start gap-3">
+                          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#CC6B27]/10 text-[#CC6B27]">
+                            <UserRound size={17} />
+                          </div>
 
-                            <div className="min-w-0">
-                              <p className="text-[10px] font-bold uppercase tracking-wider text-[#182D4A]/50">
-                                Peserta {index + 1}
-                              </p>
+                          <div className="min-w-0">
+                            <p className="text-[10px] font-bold uppercase tracking-wider text-[#182D4A]/50">
+                              Peserta {index + 1}
+                            </p>
 
-                              <p className="mt-1 truncate text-[13px] font-bold text-[#071E3D]">
-                                {namaPeserta}
-                              </p>
+                            <p className="mt-1 truncate text-[13px] font-bold text-[#071E3D]">
+                              {namaPeserta}
+                            </p>
 
-                              <p className="mt-1 truncate text-[11px] font-medium text-[#182D4A]/60">
-                                NIK: {nik}
-                              </p>
-                            </div>
+                            <p className="mt-1 truncate text-[11px] font-medium text-[#182D4A]/60">
+                              NIK: {nik}
+                            </p>
                           </div>
                         </div>
-                      );
-                    }
-                  )}
+                      </div>
+                    );
+                  })}
                 </div>
               ) : (
                 <div className="rounded-lg border border-dashed border-[#071E3D]/15 bg-[#FAFAFA] p-10 text-center">
@@ -999,11 +734,7 @@ export default function PresensiAsesor() {
   );
 }
 
-function SectionHeader({
-  icon,
-  title,
-  subtitle,
-}) {
+function SectionHeader({ icon, title, subtitle }) {
   return (
     <div className="border-b-4 border-[#CC6B27] bg-[#071E3D] px-5 py-3.5 md:px-6">
       <div className="flex items-center gap-3">
@@ -1025,29 +756,19 @@ function SectionHeader({
   );
 }
 
-function MiniStat({
-  icon,
-  label,
-  value,
-  tone = "orange",
-}) {
+function MiniStat({ icon, label, value, tone = "orange" }) {
   const tones = {
-    orange:
-      "bg-[#CC6B27]/10 text-[#CC6B27]",
-    green:
-      "bg-green-50 text-green-600",
-    red:
-      "bg-red-50 text-red-500",
-    gray:
-      "bg-slate-100 text-slate-500",
+    orange: "bg-[#CC6B27]/10 text-[#CC6B27]",
+    green: "bg-green-50 text-green-600",
+    red: "bg-red-50 text-red-500",
+    gray: "bg-slate-100 text-slate-500",
   };
 
   return (
     <div className="flex items-center gap-4 rounded-xl border border-[#071E3D]/10 bg-white p-5 shadow-sm">
       <div
         className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-lg ${
-          tones[tone] ||
-          tones.orange
+          tones[tone] || tones.orange
         }`}
       >
         {icon}
@@ -1058,7 +779,7 @@ function MiniStat({
           {label}
         </p>
 
-        <p className="mt-1 truncate text-[16px] font-black text-[#071E3D]">
+        <p className="mt-1 truncate text-[19px] font-black text-[#071E3D]">
           {value}
         </p>
       </div>
@@ -1066,12 +787,7 @@ function MiniStat({
   );
 }
 
-function InfoCard({
-  icon,
-  label,
-  value,
-  description,
-}) {
+function InfoCard({ icon, label, value, description }) {
   return (
     <div className="rounded-lg border border-[#071E3D]/10 bg-[#FAFAFA] p-4">
       <div className="flex items-start gap-3">
@@ -1109,29 +825,20 @@ function getPesertaId(item) {
   );
 }
 
-function formatTanggalSingkat(
-  value
-) {
+function formatTanggalSingkat(value) {
   if (!value) {
     return "-";
   }
 
   const parsed = new Date(value);
 
-  if (
-    Number.isNaN(
-      parsed.getTime()
-    )
-  ) {
+  if (Number.isNaN(parsed.getTime())) {
     return value;
   }
 
-  return parsed.toLocaleDateString(
-    "id-ID",
-    {
-      day: "2-digit",
-      month: "long",
-      year: "numeric",
-    }
-  );
+  return parsed.toLocaleDateString("id-ID", {
+    day: "2-digit",
+    month: "long",
+    year: "numeric",
+  });
 }

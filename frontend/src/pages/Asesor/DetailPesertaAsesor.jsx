@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import Swal from "sweetalert2";
 import SidebarAsesor from "../../components/sidebar/SidebarAsesor";
+import AsesorNavbar from "../../components/navbar/AsesorNavbar";
 import {
   ArrowLeft,
   BadgeCheck,
@@ -9,18 +10,28 @@ import {
   ClipboardCheck,
   FileText,
   Loader2,
+  Mail,
   Map,
-  RefreshCcw,
   ShieldCheck,
   User,
   UserCheck,
-  Users,
   XCircle,
 } from "lucide-react";
 import { notifikasi } from "../../components/ui/notifikasi";
 import api from "../../services/api";
 
 const PROGRESS_INTERVAL = 2000;
+
+const ICON_TONES = {
+  orange: "bg-[#CC6B27]/10 text-[#CC6B27]",
+  green: "bg-green-50 text-green-600",
+  red: "bg-red-50 text-red-500",
+  blue: "bg-blue-50 text-blue-600",
+  purple: "bg-purple-50 text-purple-600",
+  indigo: "bg-indigo-50 text-indigo-600",
+  teal: "bg-teal-50 text-teal-600",
+  gray: "bg-slate-100 text-slate-500",
+};
 
 export default function DetailPesertaAsesor() {
   const navigate = useNavigate();
@@ -70,10 +81,7 @@ export default function DetailPesertaAsesor() {
         if (showSuccess) {
           await notifikasi.gagal("Gagal", message);
         } else {
-          await notifikasi.peringatan(
-            "Data Tidak Tersedia",
-            message
-          );
+          await notifikasi.peringatan("Data Tidak Tersedia", message);
         }
       } finally {
         if (showLoading) {
@@ -103,16 +111,11 @@ export default function DetailPesertaAsesor() {
           ...current,
           ...data,
           kelengkapan:
-            data?.kelengkapan ||
-            current?.kelengkapan ||
-            {},
+            data?.kelengkapan || current?.kelengkapan || {},
         };
       });
     } catch (error) {
-      console.error(
-        "Gagal memperbarui progress asesmen:",
-        error
-      );
+      console.error("Gagal memperbarui progress asesmen:", error);
     }
   }, [id_peserta]);
 
@@ -146,16 +149,10 @@ export default function DetailPesertaAsesor() {
       }
     };
 
-    document.addEventListener(
-      "visibilitychange",
-      handleVisibility
-    );
+    document.addEventListener("visibilitychange", handleVisibility);
 
     return () => {
-      document.removeEventListener(
-        "visibilitychange",
-        handleVisibility
-      );
+      document.removeEventListener("visibilitychange", handleVisibility);
     };
   }, [refreshProgress]);
 
@@ -187,16 +184,13 @@ export default function DetailPesertaAsesor() {
     try {
       setSaving(true);
 
-      const res = await api.post(
-        "/asesor/hasil-keputusan",
-        {
-          id_peserta: Number(id_peserta),
-          id_jadwal: Number(id_jadwal),
-          hasil: hasilKeputusan,
-          nilai_akhir: Number(nilaiAkhir),
-          catatan_asesor: catatanAsesor,
-        }
-      );
+      const res = await api.post("/asesor/hasil-keputusan", {
+        id_peserta: Number(id_peserta),
+        id_jadwal: Number(id_jadwal),
+        hasil: hasilKeputusan,
+        nilai_akhir: Number(nilaiAkhir),
+        catatan_asesor: catatanAsesor,
+      });
 
       setPeserta((prev) => ({
         ...prev,
@@ -209,19 +203,14 @@ export default function DetailPesertaAsesor() {
 
       await notifikasi.sukses(
         "Berhasil",
-        res?.data?.message ||
-          "Hasil asesmen berhasil disimpan."
+        res?.data?.message || "Hasil asesmen berhasil disimpan."
       );
     } catch (err) {
-      console.error(
-        "Gagal menyimpan hasil asesmen:",
-        err
-      );
+      console.error("Gagal menyimpan hasil asesmen:", err);
 
       await notifikasi.gagal(
         "Gagal",
-        err?.response?.data?.message ||
-          "Hasil asesmen gagal disimpan."
+        err?.response?.data?.message || "Hasil asesmen gagal disimpan."
       );
     } finally {
       setSaving(false);
@@ -256,10 +245,7 @@ export default function DetailPesertaAsesor() {
 
       return false;
     } catch (err) {
-      console.error(
-        "CHECK PRESENSI ERROR:",
-        err
-      );
+      console.error("CHECK PRESENSI ERROR:", err);
 
       const status = err.response?.status;
       const message =
@@ -276,10 +262,7 @@ export default function DetailPesertaAsesor() {
         return false;
       }
 
-      await notifikasi.gagal(
-        "Presensi Tidak Dapat Diperiksa",
-        message
-      );
+      await notifikasi.gagal("Presensi Tidak Dapat Diperiksa", message);
 
       return false;
     }
@@ -287,72 +270,17 @@ export default function DetailPesertaAsesor() {
 
   const daftarForm = useMemo(
     () => [
-      {
-        key: "mapa01",
-        label: "MAPA01",
-        group: "MAPA",
-        icon: <Map size={18} />,
-      },
-      {
-        key: "mapa02",
-        label: "MAPA02",
-        group: "MAPA",
-        icon: <Map size={18} />,
-      },
-      {
-        key: "fria01",
-        label: "FR.IA.01",
-        group: "FR.IA",
-        icon: <FileText size={18} />,
-      },
-      {
-        key: "fria02",
-        label: "FR.IA.02",
-        group: "FR.IA",
-        icon: <FileText size={18} />,
-      },
-      {
-        key: "fria03",
-        label: "FR.IA.03",
-        group: "FR.IA",
-        icon: <FileText size={18} />,
-      },
-      {
-        key: "fria05",
-        label: "FR.IA.05",
-        group: "FR.IA",
-        icon: <FileText size={18} />,
-      },
-      {
-        key: "frak01",
-        label: "FR.AK.01",
-        group: "FR.AK",
-        icon: <ClipboardCheck size={18} />,
-      },
-      {
-        key: "frak02",
-        label: "FR.AK.02",
-        group: "FR.AK",
-        icon: <ClipboardCheck size={18} />,
-      },
-      {
-        key: "frak05",
-        label: "FR.AK.05",
-        group: "FR.AK",
-        icon: <ClipboardCheck size={18} />,
-      },
-      {
-        key: "frak06",
-        label: "FR.AK.06",
-        group: "FR.AK",
-        icon: <ClipboardCheck size={18} />,
-      },
-      {
-        key: "frak07",
-        label: "FR.AK.07",
-        group: "FR.AK",
-        icon: <ClipboardCheck size={18} />,
-      },
+      { key: "mapa01", label: "MAPA.01", group: "MAPA", Icon: Map },
+      { key: "mapa02", label: "MAPA.02", group: "MAPA", Icon: Map },
+      { key: "fria01", label: "FR.IA.01", group: "FR.IA", Icon: FileText },
+      { key: "fria02", label: "FR.IA.02", group: "FR.IA", Icon: FileText },
+      { key: "fria03", label: "FR.IA.03", group: "FR.IA", Icon: FileText },
+      { key: "fria05", label: "FR.IA.05", group: "FR.IA", Icon: FileText },
+      { key: "frak01", label: "FR.AK.01", group: "FR.AK", Icon: ClipboardCheck },
+      { key: "frak02", label: "FR.AK.02", group: "FR.AK", Icon: ClipboardCheck },
+      { key: "frak05", label: "FR.AK.05", group: "FR.AK", Icon: ClipboardCheck },
+      { key: "frak06", label: "FR.AK.06", group: "FR.AK", Icon: ClipboardCheck },
+      { key: "frak07", label: "FR.AK.07", group: "FR.AK", Icon: ClipboardCheck },
     ],
     []
   );
@@ -365,35 +293,25 @@ export default function DetailPesertaAsesor() {
   ).length;
 
   const persen =
-    totalForm > 0
-      ? Math.round((selesai / totalForm) * 100)
-      : 0;
+    totalForm > 0 ? Math.round((selesai / totalForm) * 100) : 0;
 
   const getFormAction = (formKey) => {
     switch (formKey) {
       case "mapa01":
         return () =>
-          navigate(
-            `/asesor/mapa01/${id_jadwal}/${id_peserta}`
-          );
+          navigate(`/asesor/mapa01/${id_jadwal}/${id_peserta}`);
 
       case "mapa02":
         return () =>
-          navigate(
-            `/asesor/mapa02/${id_jadwal}/${id_peserta}`
-          );
+          navigate(`/asesor/mapa02/${id_jadwal}/${id_peserta}`);
 
       case "fria01":
         return () =>
-          navigate(
-            `/asesor/fr-ia01/${id_jadwal}/${id_peserta}`
-          );
+          navigate(`/asesor/fr-ia01/${id_jadwal}/${id_peserta}`);
 
       case "fria02":
         return () =>
-          navigate(
-            `/asesor/fr-ia02/${id_jadwal}/${id_peserta}`
-          );
+          navigate(`/asesor/fr-ia02/${id_jadwal}/${id_peserta}`);
 
       case "fria03":
         return () =>
@@ -403,39 +321,27 @@ export default function DetailPesertaAsesor() {
 
       case "fria05":
         return () =>
-          navigate(
-            `/asesor/fr-ia05/${id_jadwal}/${id_peserta}`
-          );
+          navigate(`/asesor/fr-ia05/${id_jadwal}/${id_peserta}`);
 
       case "frak01":
         return () =>
-          navigate(
-            `/asesor/fr-ak01/${id_jadwal}/${id_peserta}`
-          );
+          navigate(`/asesor/fr-ak01/${id_jadwal}/${id_peserta}`);
 
       case "frak02":
         return () =>
-          navigate(
-            `/asesor/fr-ak02/${id_jadwal}/${id_peserta}`
-          );
+          navigate(`/asesor/fr-ak02/${id_jadwal}/${id_peserta}`);
 
       case "frak05":
         return () =>
-          navigate(
-            `/asesor/fr-ak05/${id_jadwal}/${id_peserta}`
-          );
+          navigate(`/asesor/fr-ak05/${id_jadwal}/${id_peserta}`);
 
       case "frak06":
         return () =>
-          navigate(
-            `/asesor/fr-ak06/${id_jadwal}/${id_peserta}`
-          );
+          navigate(`/asesor/fr-ak06/${id_jadwal}/${id_peserta}`);
 
       case "frak07":
         return () =>
-          navigate(
-            `/asesor/fr-ak07/${id_jadwal}/${id_peserta}`
-          );
+          navigate(`/asesor/fr-ak07/${id_jadwal}/${id_peserta}`);
 
       default:
         return undefined;
@@ -443,21 +349,36 @@ export default function DetailPesertaAsesor() {
   };
 
   const handleBack = () => {
-    navigate(
-      `/asesor/jadwal-saya/${id_jadwal}/peserta`
-    );
+    navigate(`/asesor/jadwal-saya/${id_jadwal}/peserta`);
   };
+
+  const formGroups = [
+    {
+      key: "MAPA",
+      label: "MAPA — Perencanaan Asesmen",
+      items: daftarForm.filter((item) => item.group === "MAPA"),
+    },
+    {
+      key: "FR.IA",
+      label: "FR.IA — Instrumen Asesmen",
+      items: daftarForm.filter((item) => item.group === "FR.IA"),
+    },
+    {
+      key: "FR.AK",
+      label: "FR.AK — Rekaman Asesmen Kompetensi",
+      items: daftarForm.filter((item) => item.group === "FR.AK"),
+    },
+  ];
 
   if (loading) {
     return (
       <div className="min-h-screen bg-[#FAFAFA] flex">
-        <SidebarAsesor
-          isOpen={sidebarOpen}
-          setIsOpen={setSidebarOpen}
-        />
+        <SidebarAsesor isOpen={sidebarOpen} setIsOpen={setSidebarOpen} />
 
-        <main className="flex-1 overflow-x-hidden p-4 md:p-6 lg:p-8">
-          <div className="mx-auto flex min-h-[70vh] w-full max-w-[1500px] items-center justify-center">
+        <main className="min-w-0 flex-1 overflow-x-hidden">
+          <AsesorNavbar description="Periksa kelengkapan dokumen dan tetapkan hasil akhir asesmen peserta." />
+
+          <div className="flex min-h-[70vh] items-center justify-center p-6">
             <LoadingScreen />
           </div>
         </main>
@@ -468,22 +389,18 @@ export default function DetailPesertaAsesor() {
   if (!peserta) {
     return (
       <div className="min-h-screen bg-[#FAFAFA] flex">
-        <SidebarAsesor
-          isOpen={sidebarOpen}
-          setIsOpen={setSidebarOpen}
-        />
+        <SidebarAsesor isOpen={sidebarOpen} setIsOpen={setSidebarOpen} />
 
-        <main className="flex-1 overflow-x-hidden p-4 md:p-6 lg:p-8">
-          <div className="mx-auto flex min-h-[70vh] w-full max-w-[1500px] items-center justify-center">
+        <main className="min-w-0 flex-1 overflow-x-hidden">
+          <AsesorNavbar description="Periksa kelengkapan dokumen dan tetapkan hasil akhir asesmen peserta." />
+
+          <div className="mx-auto flex min-h-[70vh] w-full max-w-[1500px] items-center justify-center p-4 md:p-6 lg:p-8">
             <div className="w-full max-w-md overflow-hidden rounded-xl border border-red-100 bg-white shadow-sm">
               <div className="border-b-4 border-red-400 bg-[#071E3D] px-6 py-4">
                 <div className="flex items-center gap-3 text-white">
-                  <XCircle
-                    size={19}
-                    className="text-red-400"
-                  />
+                  <XCircle size={19} className="text-red-400" />
 
-                  <h2 className="text-[14px] font-bold uppercase tracking-wider">
+                  <h2 className="text-[13px] font-bold uppercase tracking-wider">
                     Data Peserta Tidak Ditemukan
                   </h2>
                 </div>
@@ -510,220 +427,200 @@ export default function DetailPesertaAsesor() {
     );
   }
 
+  const kontakPeserta =
+    [peserta?.email, peserta?.no_hp].filter(Boolean).join(" • ") || "-";
+
   return (
     <div className="min-h-screen bg-[#FAFAFA] flex">
-      <SidebarAsesor
-        isOpen={sidebarOpen}
-        setIsOpen={setSidebarOpen}
-      />
+      <SidebarAsesor isOpen={sidebarOpen} setIsOpen={setSidebarOpen} />
 
-      <main className="flex-1 overflow-x-hidden p-4 md:p-6 lg:p-8">
-        <div className="mx-auto w-full max-w-[1500px] space-y-5">
-          <section className="overflow-hidden rounded-xl border border-[#071E3D]/10 bg-white shadow-sm">
-            <div className="border-b border-[#071E3D]/10 px-5 py-5 md:px-6">
-              <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-                <div className="min-w-0">
-                  <h1 className="text-[24px] font-black text-[#071E3D] md:text-[28px]">
-                    Detail Peserta Asesor
-                  </h1>
+      <main className="min-w-0 flex-1 overflow-x-hidden">
+        <AsesorNavbar description="Periksa kelengkapan dokumen dan tetapkan hasil akhir asesmen peserta." />
 
-                  <p className="mt-1 text-[13px] font-medium text-[#182D4A]/70">
-                    Periksa kelengkapan dokumen dan formulir asesmen peserta.
-                  </p>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() =>
-                    fetchPeserta(true, true)
-                  }
-                  disabled={loading}
-                  className="rounded-lg border border-[#071E3D]/20 bg-white px-4 py-2.5 text-[12px] font-bold text-[#071E3D] shadow-sm transition-all hover:border-[#071E3D] hover:bg-[#071E3D] hover:text-white disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400"
-                >
-                  <span className="flex items-center justify-center gap-2">
-                    {loading ? (
-                      <Loader2
-                        size={15}
-                        className="animate-spin"
-                      />
-                    ) : (
-                      <RefreshCcw size={15} />
-                    )}
-
-                    Refresh
-                  </span>
-                </button>
-              </div>
-            </div>
-          </section>
-
+        <div className="mx-auto w-full max-w-[1500px] space-y-5 px-4 pb-8 pt-4 md:px-6 lg:px-8">
           <section className="overflow-hidden rounded-xl border border-[#071E3D]/10 bg-white shadow-sm">
             <SectionHeader
               icon={<User size={17} />}
               title="Informasi Peserta"
-              subtitle="Identitas peserta uji kompetensi."
+              subtitle="Identitas dan ringkasan progres kelengkapan asesmen peserta."
+              tone="blue"
             />
 
-            <div className="grid grid-cols-1 gap-3 p-5 md:grid-cols-2 md:p-6 lg:grid-cols-3">
-              <InfoCard
-                icon={<UserCheck size={17} />}
+            <div className="grid grid-cols-1 gap-2.5 p-4 sm:grid-cols-2 xl:grid-cols-4 md:px-6 md:py-4">
+              <CompactInfo
+                icon={<UserCheck size={16} />}
                 label="Nama Peserta"
-                value={
-                  peserta?.nama_lengkap || "-"
-                }
+                value={peserta?.nama_lengkap || "-"}
+                tone="orange"
               />
 
-              <InfoCard
-                icon={<BadgeCheck size={17} />}
+              <CompactInfo
+                icon={<BadgeCheck size={16} />}
                 label="NIK"
                 value={peserta?.nik || "-"}
+                tone="indigo"
               />
 
-              <InfoCard
-                icon={<FileText size={17} />}
-                label="Email"
-                value={peserta?.email || "-"}
+              <CompactInfo
+                icon={<Mail size={16} />}
+                label="Kontak"
+                value={kontakPeserta}
+                tone="blue"
               />
 
-              <InfoCard
-                icon={<Users size={17} />}
-                label="No. HP"
-                value={peserta?.no_hp || "-"}
-              />
-
-              <InfoCard
-                icon={<ShieldCheck size={17} />}
+              <CompactInfo
+                icon={<ShieldCheck size={16} />}
                 label="Status Asesmen"
-                value={formatStatus(
-                  peserta?.status_asesmen
-                )}
-                tone={getStatusTone(
-                  peserta?.status_asesmen
-                )}
+                value={formatStatus(peserta?.status_asesmen)}
+                tone={getStatusTone(peserta?.status_asesmen)}
               />
+            </div>
 
-              <InfoCard
-                icon={<ClipboardCheck size={17} />}
-                label="ID Peserta"
-                value={id_peserta || "-"}
-              />
+            <div className="border-t border-[#071E3D]/10 bg-[#FAFAFA] px-4 py-3.5 md:px-6">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-[#182D4A]/65">
+                    Progress Kelengkapan
+                  </span>
+                  <span className="text-[12px] font-bold text-[#071E3D]">
+                    ({selesai} dari {totalForm} formulir selesai)
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <span className="rounded-md bg-[#CC6B27]/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-[#CC6B27]">
+                    {selesai} / {totalForm} Form
+                  </span>
+
+                  <span className="rounded-md bg-[#071E3D] px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-white">
+                    {persen}%
+                  </span>
+                </div>
+              </div>
+
+              <div className="mt-2.5 h-2 overflow-hidden rounded-full bg-[#071E3D]/10">
+                <div
+                  className="h-full rounded-full bg-[#CC6B27] transition-all duration-500"
+                  style={{ width: `${persen}%` }}
+                />
+              </div>
             </div>
           </section>
 
           <section className="overflow-hidden rounded-xl border border-[#071E3D]/10 bg-white shadow-sm">
             <SectionHeader
               icon={<ClipboardCheck size={17} />}
-              title="Progress Asesmen"
-              subtitle="Kelengkapan seluruh formulir asesmen peserta."
+              title="Formulir Asesmen Peserta"
+              subtitle="Pilih formulir di bawah untuk memeriksa atau mengisi instrumen asesmen."
+              tone="orange"
             />
 
-            <div className="p-5 md:p-6">
-              <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-[#182D4A]/50">
-                    Kelengkapan Formulir
-                  </p>
+            <div className="divide-y divide-[#071E3D]/10">
+              {formGroups.map((group) => {
+                const groupDone = group.items.filter((item) =>
+                  isFormFilled(kelengkapan?.[item.key])
+                ).length;
 
-                  <p className="mt-1 text-[13px] font-bold text-[#071E3D]">
-                    {selesai} dari {totalForm} formulir telah selesai.
-                  </p>
-                </div>
+                return (
+                  <div key={group.key} className="px-4 py-4 md:px-6">
+                    <div className="mb-3 flex items-center justify-between gap-2">
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-[#071E3D]">
+                        {group.label}
+                      </p>
 
-                <div className="flex items-center gap-2">
-                  <span className="rounded-lg bg-[#CC6B27]/10 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-[#CC6B27]">
-                    {selesai} / {totalForm} Form
-                  </span>
+                      <span className="rounded-md bg-[#071E3D]/5 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#182D4A]/70">
+                        {groupDone} / {group.items.length} Selesai
+                      </span>
+                    </div>
 
-                  <span className="rounded-lg bg-[#071E3D] px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-white">
-                    {persen}%
-                  </span>
-                </div>
-              </div>
+                    <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6">
+                      {group.items.map((form) => {
+                        const status = isFormFilled(
+                          kelengkapan?.[form.key]
+                        );
+                        const action = getFormAction(form.key);
+                        const FormIcon = form.Icon;
 
-              <div className="mt-5 h-3 overflow-hidden rounded-lg bg-[#071E3D]/10">
-                <div
-                  className="h-full rounded-lg bg-[#CC6B27] transition-all duration-500"
-                  style={{
-                    width: `${persen}%`,
-                  }}
-                />
-              </div>
+                        return (
+                          <button
+                            key={form.key}
+                            type="button"
+                            onClick={action}
+                            disabled={!action}
+                            className={`group flex items-center gap-2.5 rounded-lg border px-3 py-2.5 text-left transition-all ${
+                              status
+                                ? "border-green-200 bg-green-50/80 hover:border-green-300 hover:bg-green-100/80"
+                                : "border-red-200 bg-red-50/70 hover:border-red-300 hover:bg-red-100/70"
+                            } ${
+                              !action
+                                ? "cursor-not-allowed opacity-60"
+                                : ""
+                            }`}
+                          >
+                            <div
+                              className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-md ${
+                                status
+                                  ? "bg-green-100 text-green-600"
+                                  : "bg-red-100 text-red-500"
+                              }`}
+                            >
+                              {status ? (
+                                <CheckCircle2 size={15} />
+                              ) : (
+                                <FormIcon size={16} />
+                              )}
+                            </div>
 
-              <div className="mt-3 flex items-center justify-between text-[11px] font-semibold text-[#182D4A]/55">
-                <span>
-                  {selesai} formulir selesai
-                </span>
+                            <div className="min-w-0">
+                              <p
+                                className={`truncate text-[12px] font-black ${
+                                  status
+                                    ? "text-green-700"
+                                    : "text-red-700"
+                                }`}
+                              >
+                                {form.label}
+                              </p>
 
-                <span>
-                  {totalForm - selesai} formulir belum selesai
-                </span>
-              </div>
+                              <p
+                                className={`truncate text-[10px] font-semibold ${
+                                  status
+                                    ? "text-green-600"
+                                    : "text-red-500"
+                                }`}
+                              >
+                                {status ? "Sudah diisi" : "Belum diisi"}
+                              </p>
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           </section>
-
-          <FormSection
-            title="MAPA"
-            subtitle="Matriks Asesmen dan Perencanaan Asesmen"
-            icon={<Map size={17} />}
-            forms={daftarForm.filter(
-              (item) => item.group === "MAPA"
-            )}
-            kelengkapan={kelengkapan}
-            getFormAction={getFormAction}
-          />
-
-          <FormSection
-            title="FR.IA"
-            subtitle="Formulir Instrumen Asesmen"
-            icon={<FileText size={17} />}
-            forms={daftarForm.filter(
-              (item) => item.group === "FR.IA"
-            )}
-            kelengkapan={kelengkapan}
-            getFormAction={getFormAction}
-          />
-
-          <FormSection
-            title="FR.AK"
-            subtitle="Formulir Rekaman Asesmen Kompetensi"
-            icon={<ClipboardCheck size={17} />}
-            forms={daftarForm.filter(
-              (item) => item.group === "FR.AK"
-            )}
-            kelengkapan={kelengkapan}
-            getFormAction={getFormAction}
-          />
 
           <section className="overflow-hidden rounded-xl border border-[#071E3D]/10 bg-white shadow-sm">
             <SectionHeader
               icon={<BadgeCheck size={17} />}
-              title="Hasil Asesmen"
-              subtitle="Input dan ubah hasil penilaian peserta."
+              title="Hasil Keputusan Asesmen"
+              subtitle="Tetapkan keputusan akhir, nilai, dan catatan asesor untuk peserta."
+              tone="teal"
             />
 
-            <div className="space-y-5 p-5 md:p-6">
+            <div className="space-y-4 p-4 md:p-6">
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                 <FormField label="Hasil Keputusan">
                   <select
                     value={hasilKeputusan}
-                    onChange={(e) =>
-                      setHasilKeputusan(
-                        e.target.value
-                      )
-                    }
-                    className="w-full rounded-lg border border-[#071E3D]/20 bg-[#FAFAFA] px-3.5 py-3 text-[13px] font-bold text-[#071E3D] outline-none transition-all focus:border-[#CC6B27] focus:bg-white focus:ring-2 focus:ring-[#CC6B27]/10"
+                    onChange={(e) => setHasilKeputusan(e.target.value)}
+                    className="w-full rounded-lg border border-[#071E3D]/20 bg-[#FAFAFA] px-3.5 py-2.5 text-[13px] font-bold text-[#071E3D] outline-none transition-all focus:border-[#CC6B27] focus:bg-white focus:ring-2 focus:ring-[#CC6B27]/10"
                   >
-                    <option value="">
-                      Pilih Hasil Keputusan
-                    </option>
-
-                    <option value="kompeten">
-                      Kompeten
-                    </option>
-
-                    <option value="belum_kompeten">
-                      Belum Kompeten
-                    </option>
+                    <option value="">Pilih Hasil Keputusan</option>
+                    <option value="kompeten">Kompeten</option>
+                    <option value="belum_kompeten">Belum Kompeten</option>
                   </select>
                 </FormField>
 
@@ -734,13 +631,9 @@ export default function DetailPesertaAsesor() {
                     max="100"
                     step="0.01"
                     value={nilaiAkhir}
-                    onChange={(e) =>
-                      setNilaiAkhir(
-                        e.target.value
-                      )
-                    }
+                    onChange={(e) => setNilaiAkhir(e.target.value)}
                     placeholder="Masukkan nilai 0 - 100"
-                    className="w-full rounded-lg border border-[#071E3D]/20 bg-[#FAFAFA] px-3.5 py-3 text-[13px] font-bold text-[#071E3D] outline-none transition-all placeholder:text-[#182D4A]/40 focus:border-[#CC6B27] focus:bg-white focus:ring-2 focus:ring-[#CC6B27]/10"
+                    className="w-full rounded-lg border border-[#071E3D]/20 bg-[#FAFAFA] px-3.5 py-2.5 text-[13px] font-bold text-[#071E3D] outline-none transition-all placeholder:text-[#182D4A]/40 focus:border-[#CC6B27] focus:bg-white focus:ring-2 focus:ring-[#CC6B27]/10"
                   />
                 </FormField>
 
@@ -748,77 +641,66 @@ export default function DetailPesertaAsesor() {
                   <FormField label="Catatan Asesor">
                     <textarea
                       value={catatanAsesor}
-                      onChange={(e) =>
-                        setCatatanAsesor(
-                          e.target.value
-                        )
-                      }
-                      rows={5}
+                      onChange={(e) => setCatatanAsesor(e.target.value)}
+                      rows={3}
                       placeholder="Masukkan catatan hasil asesmen peserta..."
-                      className="w-full resize-none rounded-lg border border-[#071E3D]/20 bg-[#FAFAFA] px-3.5 py-3 text-[13px] font-medium text-[#071E3D] outline-none transition-all placeholder:text-[#182D4A]/40 focus:border-[#CC6B27] focus:bg-white focus:ring-2 focus:ring-[#CC6B27]/10"
+                      className="w-full resize-none rounded-lg border border-[#071E3D]/20 bg-[#FAFAFA] px-3.5 py-2.5 text-[13px] font-medium text-[#071E3D] outline-none transition-all placeholder:text-[#182D4A]/40 focus:border-[#CC6B27] focus:bg-white focus:ring-2 focus:ring-[#CC6B27]/10"
                     />
                   </FormField>
                 </div>
               </div>
+            </div>
 
-              <div className="flex flex-col gap-3 border-t border-[#071E3D]/10 bg-[#FAFAFA] p-4 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-[#182D4A]/50">
-                    Penyimpanan Hasil
-                  </p>
+            <div className="flex flex-col gap-3 border-t border-[#071E3D]/10 bg-[#FAFAFA] px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between md:px-6">
+              <p className="text-[12px] font-medium text-[#182D4A]/65">
+                Pastikan hasil dan nilai sudah sesuai sebelum disimpan.
+              </p>
 
-                  <p className="mt-1 text-[11px] font-medium text-[#182D4A]/60">
-                    Pastikan hasil dan nilai sudah sesuai sebelum disimpan.
-                  </p>
-                </div>
+              <button
+                type="button"
+                onClick={handleSimpanHasil}
+                disabled={saving}
+                className="rounded-lg border border-[#CC6B27] bg-[#CC6B27] px-5 py-2.5 text-[12px] font-bold text-white shadow-sm transition-all hover:border-[#A8561F] hover:bg-[#A8561F] disabled:cursor-not-allowed disabled:border-slate-300 disabled:bg-slate-300"
+              >
+                <span className="flex items-center justify-center gap-2">
+                  {saving ? (
+                    <Loader2 size={15} className="animate-spin" />
+                  ) : (
+                    <CheckCircle2 size={15} />
+                  )}
 
-                <button
-                  type="button"
-                  onClick={handleSimpanHasil}
-                  disabled={saving}
-                  className="rounded-lg border border-[#CC6B27] bg-[#CC6B27] px-5 py-2.5 text-[12px] font-bold text-white shadow-sm transition-all hover:border-[#A8561F] hover:bg-[#A8561F] disabled:cursor-not-allowed disabled:border-slate-300 disabled:bg-slate-300"
-                >
-                  <span className="flex items-center justify-center gap-2">
-                    {saving ? (
-                      <Loader2
-                        size={15}
-                        className="animate-spin"
-                      />
-                    ) : (
-                      <CheckCircle2 size={15} />
-                    )}
-
-                    {saving
-                      ? "Menyimpan..."
-                      : "Simpan Hasil Asesmen"}
-                  </span>
-                </button>
-              </div>
+                  {saving ? "Menyimpan..." : "Simpan Hasil Asesmen"}
+                </span>
+              </button>
             </div>
           </section>
-
-          <div className="flex justify-start pb-3">
-          </div>
         </div>
       </main>
     </div>
   );
 }
 
-function SectionHeader({
-  icon,
-  title,
-  subtitle,
-}) {
+function SectionHeader({ icon, title, subtitle, tone = "orange" }) {
+  const headerIconColors = {
+    orange: "text-[#CC6B27]",
+    blue: "text-blue-400",
+    teal: "text-teal-400",
+    purple: "text-purple-400",
+  };
+
   return (
     <div className="border-b-4 border-[#CC6B27] bg-[#071E3D] px-5 py-3.5 md:px-6">
       <div className="flex items-center gap-3">
-        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white/10 text-[#CC6B27]">
+        <div
+          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white/10 ${
+            headerIconColors[tone] || headerIconColors.orange
+          }`}
+        >
           {icon}
         </div>
 
         <div>
-          <h2 className="text-[13px] font-bold uppercase tracking-wider text-white">
+          <h2 className="text-[12px] font-bold uppercase tracking-wider text-white">
             {title}
           </h2>
 
@@ -831,178 +713,47 @@ function SectionHeader({
   );
 }
 
-function FormSection({
-  title,
-  subtitle,
-  icon,
-  forms,
-  kelengkapan,
-  getFormAction,
-}) {
-  const jumlahSelesai = forms.filter(
-    (item) =>
-      isFormFilled(
-        kelengkapan?.[item.key]
-      )
-  ).length;
-
-  return (
-    <section className="overflow-hidden rounded-xl border border-[#071E3D]/10 bg-white shadow-sm">
-      <div className="border-b-4 border-[#CC6B27] bg-[#071E3D] px-5 py-3.5 md:px-6">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white/10 text-[#CC6B27]">
-              {icon}
-            </div>
-
-            <div>
-              <h2 className="text-[13px] font-bold uppercase tracking-wider text-white">
-                {title}
-              </h2>
-
-              <p className="mt-0.5 text-[10px] font-medium text-white/55">
-                {subtitle}
-              </p>
-            </div>
-          </div>
-
-          <span className="w-fit rounded-lg border border-white/10 bg-white/10 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-white/70">
-            {jumlahSelesai} / {forms.length} Selesai
-          </span>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 gap-3 p-5 sm:grid-cols-2 md:p-6 lg:grid-cols-3 xl:grid-cols-4">
-        {forms.map((form) => {
-          const status = isFormFilled(
-            kelengkapan?.[form.key]
-          );
-
-          const action = getFormAction(
-            form.key
-          );
-
-          return (
-            <button
-              key={form.key}
-              type="button"
-              onClick={action}
-              disabled={!action}
-              className={`group flex items-center gap-3 rounded-lg border px-4 py-3 text-left transition-all ${
-                status
-                  ? "border-green-200 bg-green-50 hover:border-green-300 hover:bg-green-100"
-                  : "border-[#071E3D]/10 bg-[#FAFAFA] hover:border-[#CC6B27]/40 hover:bg-[#CC6B27]/5"
-              } ${
-                !action
-                  ? "cursor-not-allowed opacity-60"
-                  : ""
-              }`}
-            >
-              <div
-                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${
-                  status
-                    ? "bg-green-100 text-green-600"
-                    : "bg-[#CC6B27]/10 text-[#CC6B27]"
-                }`}
-              >
-                {status ? (
-                  <CheckCircle2 size={18} />
-                ) : (
-                  form.icon
-                )}
-              </div>
-
-              <div className="min-w-0">
-                <p
-                  className={`text-[12px] font-black ${
-                    status
-                      ? "text-green-700"
-                      : "text-[#071E3D]"
-                  }`}
-                >
-                  {form.label}
-                </p>
-
-                <p
-                  className={`mt-0.5 text-[10px] font-semibold ${
-                    status
-                      ? "text-green-600"
-                      : "text-[#182D4A]/50"
-                  }`}
-                >
-                  {status
-                    ? "Sudah diisi"
-                    : "Belum diisi"}
-                </p>
-              </div>
-            </button>
-          );
-        })}
-      </div>
-    </section>
-  );
-}
-
-function FormField({
-  label,
-  children,
-}) {
-  return (
-    <div>
-      <label className="mb-2 block text-[10px] font-bold uppercase tracking-wider text-[#182D4A]/60">
-        {label}
-      </label>
-
-      {children}
-    </div>
-  );
-}
-
-function InfoCard({
-  icon,
-  label,
-  value,
-  tone = "orange",
-}) {
-  const tones = {
-    orange: {
-      box: "bg-[#CC6B27]/10 text-[#CC6B27]",
-      value: "text-[#071E3D]",
-    },
-    green: {
-      box: "bg-green-50 text-green-600",
-      value: "text-green-600",
-    },
-    red: {
-      box: "bg-red-50 text-red-500",
-      value: "text-red-500",
-    },
-    gray: {
-      box: "bg-slate-100 text-slate-500",
-      value: "text-[#071E3D]",
-    },
+function CompactInfo({ icon, label, value, tone = "orange" }) {
+  const valueColors = {
+    green: "text-green-600",
+    red: "text-red-500",
   };
 
-  const current =
-    tones[tone] || tones.orange;
-
   return (
-    <div className="rounded-lg border border-[#071E3D]/10 bg-[#FAFAFA] p-4 transition-all hover:border-[#CC6B27]/20 hover:bg-white">
+    <div className="flex items-center gap-2.5 rounded-lg border border-[#071E3D]/10 bg-[#FAFAFA] px-3 py-2.5">
       <div
-        className={`mb-3 flex h-9 w-9 items-center justify-center rounded-lg ${current.box}`}
+        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-md ${
+          ICON_TONES[tone] || ICON_TONES.orange
+        }`}
       >
         {icon}
       </div>
 
-      <p className="text-[10px] font-bold uppercase tracking-wider text-[#182D4A]/50">
-        {label}
-      </p>
+      <div className="min-w-0 flex-1">
+        <p className="text-[9.5px] font-bold uppercase tracking-wider text-[#182D4A]/55">
+          {label}
+        </p>
 
-      <p
-        className={`mt-1.5 line-clamp-2 text-[13px] font-bold ${current.value}`}
-      >
-        {value || "-"}
-      </p>
+        <p
+          className={`mt-0.5 truncate text-[12px] font-bold ${
+            valueColors[tone] || "text-[#071E3D]"
+          }`}
+        >
+          {value || "-"}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function FormField({ label, children }) {
+  return (
+    <div>
+      <label className="mb-1.5 block text-[10px] font-bold uppercase tracking-wider text-[#182D4A]/60">
+        {label}
+      </label>
+
+      {children}
     </div>
   );
 }
@@ -1012,10 +763,7 @@ function LoadingScreen() {
     <div className="w-full max-w-md overflow-hidden rounded-xl border border-[#071E3D]/10 bg-white shadow-sm">
       <div className="border-b-4 border-[#CC6B27] bg-[#071E3D] px-6 py-4">
         <div className="flex items-center gap-3">
-          <Loader2
-            size={18}
-            className="animate-spin text-[#CC6B27]"
-          />
+          <Loader2 size={18} className="animate-spin text-[#CC6B27]" />
 
           <h2 className="text-[13px] font-bold uppercase tracking-wider text-white">
             Memuat Detail Peserta
@@ -1070,9 +818,7 @@ function isFormFilled(value) {
 }
 
 function getStatusTone(status) {
-  const normalized = String(
-    status || ""
-  )
+  const normalized = String(status || "")
     .toLowerCase()
     .trim();
 
@@ -1095,9 +841,7 @@ function formatStatus(status) {
     return "Belum Dinilai";
   }
 
-  const value = String(status)
-    .toLowerCase()
-    .trim();
+  const value = String(status).toLowerCase().trim();
 
   if (value === "kompeten") {
     return "Kompeten";

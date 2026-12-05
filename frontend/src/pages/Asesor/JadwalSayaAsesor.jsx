@@ -6,9 +6,11 @@ import {
   BadgeCheck,
   CalendarCheck,
   CalendarDays,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   ClipboardCheck,
+  Clock3,
   Info,
   Loader2,
   MapPin,
@@ -19,17 +21,16 @@ import {
 import { notifikasi } from "../../components/ui/notifikasi";
 import api from "../../services/api";
 
-export default function JadwalSayaAsesor() {
-  const navigate = useNavigate();
+const PAGE_SIZE_OPTIONS = [5, 10, 25, 50, 100];
 
+export default function JadwalSayaAsesor() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [jadwalSaya, setJadwalSaya] = useState([]);
   const [loading, setLoading] = useState(false);
   const [search, setSearch] = useState("");
   const [filterStatus, setFilterStatus] = useState("semua");
-  const [currentPage, setCurrentPage] = useState(1);
-
-  const itemsPerPage = 3;
+  const [pagination, setPagination] = useState({ page: 1, limit: 5 });
+  const [expandedScheduleId, setExpandedScheduleId] = useState(null);
 
   const fetchJadwalSaya = async (showSuccess = false) => {
     try {
@@ -39,15 +40,20 @@ export default function JadwalSayaAsesor() {
       const data = Array.isArray(res.data?.data) ? res.data.data : [];
 
       setJadwalSaya(data);
-      setCurrentPage(1);
+      setPagination((prev) => ({ ...prev, page: 1 }));
+      setExpandedScheduleId(null);
 
       if (showSuccess) {
-        await notifikasi.sukses("Berhasil", "Data jadwal uji kompetensi berhasil diperbarui.");
+        await notifikasi.sukses(
+          "Berhasil",
+          "Data jadwal uji kompetensi berhasil diperbarui."
+        );
       }
     } catch (err) {
       console.error(err);
 
-      const message = err.response?.data?.message || "Gagal mengambil jadwal uji kompetensi.";
+      const message =
+        err.response?.data?.message || "Gagal mengambil jadwal uji kompetensi.";
 
       if (showSuccess) {
         await notifikasi.gagal("Gagal", message);
@@ -94,36 +100,59 @@ export default function JadwalSayaAsesor() {
         .toLowerCase();
 
       const matchSearch = !keyword || searchableText.includes(keyword);
-      const matchStatus = filterStatus === "semua" || item?.status === filterStatus;
+      const matchStatus =
+        filterStatus === "semua" || item?.status === filterStatus;
 
       return matchSearch && matchStatus;
     });
   }, [jadwalSaya, search, filterStatus]);
 
   const totalJadwal = jadwalSaya.length;
-  const totalAktif = jadwalSaya.filter((item) => item?.status === "aktif").length;
-  const totalNonaktif = jadwalSaya.filter((item) => item?.status === "nonaktif").length;
-
-  const totalPages = Math.max(1, Math.ceil(filteredJadwal.length / itemsPerPage));
-
-  const paginatedJadwal = useMemo(() => {
-    const startIndex = (currentPage - 1) * itemsPerPage;
-    return filteredJadwal.slice(startIndex, startIndex + itemsPerPage);
-  }, [filteredJadwal, currentPage]);
+  const totalAktif = jadwalSaya.filter(
+    (item) => item?.status === "aktif"
+  ).length;
+  const totalNonaktif = jadwalSaya.filter(
+    (item) => item?.status === "nonaktif"
+  ).length;
 
   useEffect(() => {
-    if (currentPage > totalPages) {
-      setCurrentPage(totalPages);
+    setPagination((prev) => ({ ...prev, page: 1 }));
+    setExpandedScheduleId(null);
+  }, [search, filterStatus]);
+
+  const totalPages = Math.max(
+    1,
+    Math.ceil(filteredJadwal.length / pagination.limit)
+  );
+
+  const safeCurrentPage = Math.min(pagination.page, totalPages);
+
+  const paginationItems = useMemo(() => {
+    if (totalPages <= 1) {
+      return [1];
     }
-  }, [currentPage, totalPages]);
 
-  const handlePreviousPage = () => {
-    setCurrentPage((prev) => Math.max(prev - 1, 1));
-  };
+    if (safeCurrentPage === totalPages) {
+      return totalPages === 2 ? [1, 2] : [totalPages - 1, totalPages];
+    }
 
-  const handleNextPage = () => {
-    setCurrentPage((prev) => Math.min(prev + 1, totalPages));
-  };
+    return [safeCurrentPage, "...", totalPages];
+  }, [safeCurrentPage, totalPages]);
+
+  const paginatedJadwal = useMemo(() => {
+    const startIndex = (safeCurrentPage - 1) * pagination.limit;
+    return filteredJadwal.slice(startIndex, startIndex + pagination.limit);
+  }, [filteredJadwal, safeCurrentPage, pagination.limit]);
+
+  useEffect(() => {
+    if (pagination.page > totalPages) {
+      setPagination((prev) => ({ ...prev, page: totalPages }));
+    }
+  }, [pagination.page, totalPages]);
+
+  useEffect(() => {
+    setExpandedScheduleId(null);
+  }, [pagination.page, pagination.limit]);
 
   return (
     <div className="min-h-screen bg-[#FAFAFA] flex">
@@ -202,7 +231,10 @@ export default function JadwalSayaAsesor() {
             <div className="p-5 md:p-6">
               {loading && jadwalSaya.length === 0 ? (
                 <div className="rounded-lg border border-dashed border-[#071E3D]/15 bg-[#FAFAFA] p-12 text-center">
-                  <Loader2 size={32} className="mx-auto mb-3 animate-spin text-[#CC6B27]" />
+                  <Loader2
+                    size={32}
+                    className="mx-auto mb-3 animate-spin text-[#CC6B27]"
+                  />
 
                   <h3 className="text-[16px] font-bold text-[#071E3D]">
                     Memuat Jadwal
@@ -215,26 +247,149 @@ export default function JadwalSayaAsesor() {
               ) : filteredJadwal.length === 0 ? (
                 <EmptyState />
               ) : (
-                <div className="space-y-3">
-                  {paginatedJadwal.map((item, index) => (
-                    <JadwalCard
-                      key={`${getJadwalId(item) || index}-${index}`}
-                      item={item}
-                      index={(currentPage - 1) * itemsPerPage + index}
-                    />
-                  ))}
+                <div
+                  className={`space-y-3 ${
+                    pagination.limit > 5
+                      ? "max-h-[620px] overflow-y-auto overscroll-contain pr-1"
+                      : ""
+                  }`}
+                >
+                  {paginatedJadwal.map((item, index) => {
+                    const idJadwal = getJadwalId(item);
 
-                  {totalPages > 1 && (
-                    <Pagination
-                      currentPage={currentPage}
-                      totalPages={totalPages}
-                      onPrevious={handlePreviousPage}
-                      onNext={handleNextPage}
-                    />
-                  )}
+                    return (
+                      <JadwalCard
+                        key={`${idJadwal || index}-${index}`}
+                        item={item}
+                        index={(safeCurrentPage - 1) * pagination.limit + index}
+                        expanded={expandedScheduleId === idJadwal}
+                        onToggle={() =>
+                          setExpandedScheduleId((previous) =>
+                            previous === idJadwal ? null : idJadwal
+                          )
+                        }
+                      />
+                    );
+                  })}
                 </div>
               )}
             </div>
+
+            {filteredJadwal.length > 0 && (
+              <div className="mx-5 mb-5 flex flex-col gap-3 rounded-xl border border-[#071E3D]/10 bg-[#FAFAFA] px-4 py-3 text-[13px] font-medium text-[#182D4A] md:mx-6 md:mb-6 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex flex-wrap items-center gap-3">
+                  <div className="flex items-center gap-2">
+                    <span className="text-[12.5px] font-semibold text-[#182D4A]/70">
+                      Tampilkan
+                    </span>
+                    <div className="relative inline-flex items-center">
+                      <select
+                        value={pagination.limit}
+                        onChange={(e) =>
+                          setPagination({
+                            page: 1,
+                            limit: Number(e.target.value),
+                          })
+                        }
+                        aria-label="Jumlah jadwal per halaman"
+                        className="cursor-pointer appearance-none rounded-lg border border-[#071E3D]/20 bg-white py-1.5 pl-3 pr-8 text-[13px] font-bold text-[#071E3D] shadow-2xs outline-none transition-all duration-200 hover:border-[#CC6B27] hover:bg-orange-50/40 focus:border-[#071E3D] focus:ring-2 focus:ring-[#071E3D]/10"
+                      >
+                        {PAGE_SIZE_OPTIONS.map((opt) => (
+                          <option key={opt} value={opt}>
+                            {opt}
+                          </option>
+                        ))}
+                      </select>
+                      <ChevronDown
+                        size={15}
+                        className="pointer-events-none absolute right-2.5 text-[#071E3D]/70"
+                      />
+                    </div>
+                  </div>
+
+                  <span className="hidden h-4 w-[1px] bg-[#071E3D]/15 sm:inline-block" />
+
+                  <span className="text-[13px] text-[#182D4A]/80">
+                    Menampilkan{" "}
+                    <strong className="font-bold text-[#071E3D]">
+                      {(safeCurrentPage - 1) * pagination.limit + 1}
+                    </strong>{" "}
+                    -{" "}
+                    <strong className="font-bold text-[#071E3D]">
+                      {Math.min(
+                        safeCurrentPage * pagination.limit,
+                        filteredJadwal.length
+                      )}
+                    </strong>{" "}
+                    dari{" "}
+                    <strong className="font-bold text-[#071E3D]">
+                      {filteredJadwal.length}
+                    </strong>{" "}
+                    jadwal
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    className="flex h-8 w-8 items-center justify-center rounded-full border border-[#071E3D]/20 bg-white text-[#071E3D] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#CC6B27] hover:bg-[#CC6B27]/10 hover:text-[#CC6B27] active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:translate-y-0 disabled:hover:border-[#071E3D]/20 disabled:hover:bg-white disabled:hover:text-[#071E3D]"
+                    disabled={safeCurrentPage === 1}
+                    onClick={() =>
+                      setPagination((prev) => ({
+                        ...prev,
+                        page: prev.page - 1,
+                      }))
+                    }
+                    title="Halaman Sebelumnya"
+                    aria-label="Halaman Sebelumnya"
+                  >
+                    <ChevronLeft size={16} />
+                  </button>
+
+                  {paginationItems.map((item, idx) =>
+                    item === "..." ? (
+                      <span
+                        key={`ellipsis-${idx}`}
+                        className="flex h-8 min-w-[26px] select-none items-center justify-center px-1 text-[13px] font-bold tracking-widest text-[#182D4A]/50"
+                      >
+                        ...
+                      </span>
+                    ) : (
+                      <button
+                        key={item}
+                        type="button"
+                        onClick={() =>
+                          setPagination((prev) => ({ ...prev, page: item }))
+                        }
+                        className={`flex h-8 w-8 items-center justify-center rounded-full text-[13px] font-bold transition-all duration-200 ${
+                          safeCurrentPage === item
+                            ? "bg-[#071E3D] text-white shadow-sm hover:bg-[#102E59]"
+                            : "border border-[#071E3D]/15 bg-white text-[#071E3D] hover:-translate-y-0.5 hover:border-[#CC6B27] hover:bg-[#CC6B27]/10 hover:text-[#CC6B27]"
+                        }`}
+                      >
+                        {item}
+                      </button>
+                    )
+                  )}
+
+                  <button
+                    type="button"
+                    className="flex h-8 w-8 items-center justify-center rounded-full border border-[#071E3D]/20 bg-white text-[#071E3D] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#CC6B27] hover:bg-[#CC6B27]/10 hover:text-[#CC6B27] active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:translate-y-0 disabled:hover:border-[#071E3D]/20 disabled:hover:bg-white disabled:hover:text-[#071E3D]"
+                    disabled={safeCurrentPage >= totalPages}
+                    onClick={() =>
+                      setPagination((prev) => ({
+                        ...prev,
+                        page: prev.page + 1,
+                      }))
+                    }
+                    title="Halaman Berikutnya"
+                    aria-label="Halaman Berikutnya"
+                  >
+                    <ChevronRight size={16} />
+                  </button>
+                </div>
+              </div>
+            )}
           </section>
         </div>
       </main>
@@ -242,7 +397,7 @@ export default function JadwalSayaAsesor() {
   );
 }
 
-function JadwalCard({ item, index }) {
+function JadwalCard({ item, index, expanded, onToggle }) {
   const navigate = useNavigate();
 
   const jadwal = item?.jadwal || {};
@@ -295,7 +450,7 @@ function JadwalCard({ item, index }) {
     jadwal?.kode ||
     (idJadwal ? `JDW-${idJadwal}` : `JDW-${index + 1}`);
 
-  const status = item?.status || "aktif";
+  const status = String(item?.status || "aktif").toLowerCase();
   const catatan = item?.catatan || "Tidak ada catatan penugasan.";
 
   const handleLihatPeserta = () => {
@@ -314,133 +469,135 @@ function JadwalCard({ item, index }) {
     navigate(`/asesor/presensi/${idJadwal}`);
   };
 
+  const detailId = `jadwal-asesor-detail-${idJadwal || index}`;
+
   return (
-    <article className="overflow-hidden rounded-xl border border-[#071E3D]/10 bg-white shadow-sm">
-      <div className="border-b border-[#071E3D]/10 px-5 py-5 md:px-6">
-        <div className="flex items-center gap-4">
-          <div className="flex w-11 shrink-0 items-center justify-center">
-            <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-[#CC6B27]/10 text-[#CC6B27]">
-              <CalendarDays size={21} />
+    <article className="overflow-hidden rounded-xl border border-[#071E3D]/10 bg-white shadow-sm transition-all">
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={expanded}
+        aria-controls={detailId}
+        className={`flex w-full items-center gap-3.5 px-4 py-3.5 text-left transition-colors md:px-5 ${
+          expanded ? "bg-[#FAFAFA]" : "bg-white hover:bg-[#FAFAFA]"
+        }`}
+      >
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#CC6B27]/10 text-[#CC6B27]">
+          <CalendarDays size={19} />
+        </div>
+
+        <div className="w-px shrink-0 self-stretch bg-[#071E3D]/10" />
+
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[#CC6B27]">
+              {kodeJadwal}
+            </span>
+
+            <span className="rounded-md bg-[#071E3D]/5 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#182D4A]/70">
+              Asesor Penguji
+            </span>
+
+            <StatusBadge status={status} />
+          </div>
+
+          <h3 className="mt-1 truncate text-[15px] font-black text-[#071E3D] md:text-[16.5px]">
+            {namaKegiatan}
+          </h3>
+          <p className="mt-0.5 truncate text-[11.5px] font-medium text-[#182D4A]/65">
+            {catatan}
+          </p>
+        </div>
+
+        <div
+          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#071E3D]/10 text-[#071E3D] transition-all ${
+            expanded ? "rotate-180 bg-[#071E3D] text-white" : "bg-white"
+          }`}
+        >
+          <ChevronDown size={16} />
+        </div>
+      </button>
+
+      {expanded && (
+        <div id={detailId} className="border-t border-[#071E3D]/10">
+          <div className="grid grid-cols-1 gap-2.5 px-4 py-3.5 sm:grid-cols-2 xl:grid-cols-4 md:px-5">
+            <CompactDetail
+              icon={<CalendarCheck size={15} />}
+              label="Tanggal"
+              value={formatRentangTanggal(tanggal, tanggalAkhir)}
+            />
+            <CompactDetail
+              icon={<MapPin size={15} />}
+              label="Lokasi / TUK"
+              value={namaTuk}
+            />
+            <CompactDetail
+              icon={<UserCheck size={15} />}
+              label="Skema"
+              value={namaSkema}
+            />
+            <CompactDetail
+              icon={<Clock3 size={15} />}
+              label="Jam"
+              value={jam}
+            />
+          </div>
+
+          <div className="border-t border-[#071E3D]/10 bg-[#FAFAFA] px-4 py-3 md:px-5">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <p className="text-[12px] font-bold text-[#071E3D]">
+                Kelola peserta dan presensi asesmen.
+              </p>
+
+              <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+                <button
+                  type="button"
+                  onClick={handleLihatPeserta}
+                  disabled={!idJadwal}
+                  className="rounded-lg border border-[#CC6B27] bg-[#CC6B27] px-4 py-2 text-[12px] font-bold text-white shadow-sm transition-all hover:border-[#A8561F] hover:bg-[#A8561F] disabled:cursor-not-allowed disabled:border-slate-300 disabled:bg-slate-300"
+                >
+                  <span className="flex items-center justify-center gap-2">
+                    <Users size={15} />
+                    Lihat Peserta
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handlePresensi}
+                  disabled={!idJadwal}
+                  className="rounded-lg border border-[#071E3D]/20 bg-white px-4 py-2 text-[12px] font-bold text-[#071E3D] transition-all hover:border-[#071E3D] hover:bg-[#071E3D] hover:text-white disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400"
+                >
+                  <span className="flex items-center justify-center gap-2">
+                    <ClipboardCheck size={15} />
+                    Presensi
+                  </span>
+                </button>
+              </div>
             </div>
           </div>
-
-          <div className="w-px self-stretch shrink-0 bg-[#071E3D]/10" />
-
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-[#CC6B27]">
-                {kodeJadwal}
-              </span>
-
-              <span className="text-[#071E3D]/20">
-                •
-              </span>
-
-              <StatusBadge status={status} />
-
-              <span className="text-[#071E3D]/20">
-                •
-              </span>
-
-              <span className="text-[10px] font-bold uppercase tracking-wider text-[#071E3D]/55">
-                Asesor Penguji
-              </span>
-            </div>
-
-            <h3 className="mt-1.5 text-[18px] font-black leading-snug text-[#071E3D] md:text-[20px]">
-              {namaKegiatan}
-            </h3>
-
-            <p className="mt-1.5 text-[12px] font-medium leading-relaxed text-[#182D4A]/70">
-              {catatan}
-            </p>
-          </div>
         </div>
-      </div>
-
-      <div className="grid grid-cols-1 gap-3 p-5 md:grid-cols-2 xl:grid-cols-4 md:p-6">
-        <DetailItem
-          icon={<CalendarCheck size={18} />}
-          label="Tanggal"
-          value={formatRentangTanggal(tanggal, tanggalAkhir)}
-        />
-
-        <DetailItem
-          icon={<MapPin size={18} />}
-          label="Lokasi / TUK"
-          value={namaTuk}
-        />
-
-        <DetailItem
-          icon={<UserCheck size={18} />}
-          label="Skema"
-          value={namaSkema}
-        />
-
-        <DetailItem
-          icon={<Info size={18} />}
-          label="Jam"
-          value={jam}
-        />
-      </div>
-
-      <div className="border-t border-[#071E3D]/10 bg-[#FAFAFA] px-5 py-4 md:px-6">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-          <div>
-            <p className="text-[10px] font-bold uppercase tracking-wider text-[#182D4A]/60">
-              Aksi Jadwal
-            </p>
-
-            <p className="mt-1 text-[13px] font-bold text-[#071E3D]">
-              Kelola peserta dan presensi asesmen.
-            </p>
-          </div>
-
-          <div className="flex w-full flex-col gap-2 sm:flex-row lg:w-auto">
-            <button
-              type="button"
-              onClick={handleLihatPeserta}
-              disabled={!idJadwal}
-              className="rounded-lg border border-[#CC6B27] bg-[#CC6B27] px-5 py-2.5 text-[12px] font-bold text-white shadow-sm transition-all hover:border-[#A8561F] hover:bg-[#A8561F] disabled:cursor-not-allowed disabled:border-slate-300 disabled:bg-slate-300"
-            >
-              <span className="flex items-center justify-center gap-2">
-                <Users size={16} />
-                Lihat Peserta
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={handlePresensi}
-              disabled={!idJadwal}
-              className="rounded-lg border border-[#071E3D]/20 bg-white px-5 py-2.5 text-[12px] font-bold text-[#071E3D] transition-all hover:border-[#071E3D] hover:bg-[#071E3D] hover:text-white disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-400"
-            >
-              <span className="flex items-center justify-center gap-2">
-                <ClipboardCheck size={16} />
-                Presensi
-              </span>
-            </button>
-          </div>
-        </div>
-      </div>
+      )}
     </article>
   );
 }
 
-function DetailItem({ icon, label, value }) {
+function CompactDetail({ icon, label, value }) {
   return (
-    <div className="rounded-lg border border-[#071E3D]/10 bg-[#FAFAFA] p-4">
-      <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-lg bg-white text-[#CC6B27]">
+    <div className="flex items-center gap-2.5 rounded-lg border border-[#071E3D]/10 bg-[#FAFAFA] px-3 py-2">
+      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-white text-[#CC6B27]">
         {icon}
       </div>
 
-      <p className="text-[10px] font-bold uppercase tracking-widest text-[#182D4A]/60">
-        {label}
-      </p>
+      <div className="min-w-0 flex-1">
+        <p className="text-[9.5px] font-bold uppercase tracking-wider text-[#182D4A]/55">
+          {label}
+        </p>
 
-      <p className="mt-1 line-clamp-2 text-[13px] font-bold text-[#071E3D]">
-        {value || "-"}
-      </p>
+        <p className="mt-0.5 truncate text-[12px] font-bold text-[#071E3D]">
+          {value || "-"}
+        </p>
+      </div>
     </div>
   );
 }
@@ -450,7 +607,7 @@ function StatusBadge({ status }) {
 
   return (
     <span
-      className={`inline-flex items-center rounded-full border px-3 py-1 text-[9px] font-bold uppercase tracking-wider ${
+      className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[9px] font-bold uppercase tracking-wider ${
         isAktif
           ? "border-green-200 bg-green-50 text-green-600"
           : "border-red-200 bg-red-50 text-red-600"
@@ -470,7 +627,11 @@ function StatCard({ icon, label, value, tone = "orange" }) {
 
   return (
     <div className="flex items-center gap-4 rounded-xl border border-[#071E3D]/10 bg-white p-5 shadow-sm">
-      <div className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-lg ${tones[tone] || tones.orange}`}>
+      <div
+        className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-lg ${
+          tones[tone] || tones.orange
+        }`}
+      >
         {icon}
       </div>
 
@@ -483,40 +644,6 @@ function StatCard({ icon, label, value, tone = "orange" }) {
           {value}
         </p>
       </div>
-    </div>
-  );
-}
-
-function Pagination({ currentPage, totalPages, onPrevious, onNext }) {
-  return (
-    <div className="flex items-center justify-center gap-3 border-t border-[#071E3D]/10 pt-4">
-      <button
-        type="button"
-        onClick={onPrevious}
-        disabled={currentPage === 1}
-        className="rounded-lg border border-[#071E3D]/20 bg-white px-3.5 py-2 text-[11px] font-bold text-[#071E3D] transition-all hover:border-[#071E3D] hover:bg-[#071E3D] hover:text-white disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-300"
-      >
-        <span className="flex items-center gap-1.5">
-          <ChevronLeft size={14} />
-          Sebelumnya
-        </span>
-      </button>
-
-      <span className="rounded-lg bg-[#CC6B27]/10 px-3.5 py-2 text-[11px] font-bold text-[#CC6B27]">
-        {currentPage} / {totalPages}
-      </span>
-
-      <button
-        type="button"
-        onClick={onNext}
-        disabled={currentPage === totalPages}
-        className="rounded-lg border border-[#071E3D]/20 bg-white px-3.5 py-2 text-[11px] font-bold text-[#071E3D] transition-all hover:border-[#CC6B27] hover:bg-[#CC6B27] hover:text-white disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-300"
-      >
-        <span className="flex items-center gap-1.5">
-          Berikutnya
-          <ChevronRight size={14} />
-        </span>
-      </button>
     </div>
   );
 }
