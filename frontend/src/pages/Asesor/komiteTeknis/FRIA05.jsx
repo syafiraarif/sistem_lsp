@@ -766,8 +766,8 @@ export default function FRIA05() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-100 py-6 print:bg-white print:py-0">
-      <div className="mx-auto mb-5 flex w-[900px] justify-between print:hidden">
+    <div className="min-h-[calc(100vh-120px)] w-full bg-slate-100 px-3 py-5 sm:px-4 md:px-6 print:min-h-0 print:bg-white print:px-0 print:py-0">
+      <div className="mx-auto mb-5 flex w-full max-w-[900px] flex-wrap items-center justify-between gap-3 print:hidden">
         <button
           type="button"
           onClick={() => navigate(-1)}
@@ -777,43 +777,33 @@ export default function FRIA05() {
           Kembali
         </button>
 
-        <div className="flex gap-3">
+        <div className="flex flex-wrap gap-2 sm:gap-3">
           <button
             type="button"
             onClick={savePaket}
             disabled={saving}
-            className="inline-flex items-center gap-2 rounded-xl bg-orange-500 px-5 py-3 text-sm font-bold text-white shadow-sm hover:bg-orange-600 disabled:cursor-not-allowed disabled:opacity-60"
+            className="inline-flex items-center gap-2 rounded-xl bg-[#CC6B27] px-5 py-3 text-sm font-bold text-white shadow-sm transition-colors hover:bg-[#A8561F] disabled:cursor-not-allowed disabled:opacity-60"
           >
             {saving ? (
               <Loader2 size={18} className="animate-spin" />
             ) : (
               <Save size={18} />
             )}
-            Simpan Formulir
-          </button>
-
-          <button
-            type="button"
-            onClick={openAddSoal}
-            disabled={saving}
-            className="inline-flex items-center gap-2 rounded-xl bg-[#071E3D] px-5 py-3 text-sm font-bold text-white shadow-sm hover:bg-slate-900 disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            <Plus size={18} />
-            Tambah Pertanyaan
+            Simpan
           </button>
 
           <button
             type="button"
             onClick={() => window.print()}
-            className="inline-flex items-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-bold text-slate-700 shadow-sm hover:bg-slate-50"
+            className="inline-flex items-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-bold text-slate-700 shadow-sm transition-colors hover:bg-slate-50"
           >
             <Download size={18} />
-            Cetak
+            Download PDF
           </button>
         </div>
       </div>
 
-      <main className="mx-auto w-[794px] bg-white px-6 py-6 text-[11px] text-black shadow-lg print:w-full print:shadow-none print:px-0 print:py-0">
+      <main className="mx-auto w-full max-w-[794px] bg-white px-4 py-5 text-[11px] text-black shadow-lg sm:px-6 sm:py-6 print:w-full print:max-w-none print:shadow-none print:px-0 print:py-0">
         <div className="mb-5 border border-black px-3 py-2 text-center">
           <h1 className="text-[18px] font-bold leading-6">
             FR.IA.05A. DPT
@@ -1521,7 +1511,7 @@ function QuestionModal({
           <button
             type="submit"
             disabled={saving}
-            className="inline-flex items-center gap-2 rounded-xl bg-orange-500 px-6 py-3 text-sm font-black text-white hover:bg-[#071E3D] disabled:cursor-not-allowed disabled:opacity-60"
+            className="inline-flex items-center gap-2 rounded-xl bg-[#CC6B27] px-6 py-3 text-sm font-black text-white hover:bg-[#071E3D] disabled:cursor-not-allowed disabled:opacity-60"
           >
             {saving ? (
               <Loader2 size={16} className="animate-spin" />

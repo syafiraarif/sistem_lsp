@@ -679,7 +679,7 @@ export default function FRIA03Komite() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-100 py-6">
+    <div className="min-h-[calc(100vh-120px)] w-full bg-slate-100 px-3 py-5 sm:px-4 md:px-6 print:min-h-0 print:bg-white print:px-0 print:py-0">
       <style>{`
         @media print {
           table {
@@ -712,7 +712,7 @@ export default function FRIA03Komite() {
         }
       `}</style>
 
-      <div className="mx-auto mb-5 flex w-[900px] justify-between print:hidden">
+      <div className="mx-auto mb-5 flex w-full max-w-[900px] flex-wrap items-center justify-between gap-3 print:hidden">
         <button
           type="button"
           onClick={() => navigate(-1)}
@@ -722,7 +722,7 @@ export default function FRIA03Komite() {
           Kembali
         </button>
 
-        <div className="flex gap-3">
+        <div className="flex flex-wrap gap-2 sm:gap-3">
           <button
             type="button"
             onClick={openAdd}
@@ -745,7 +745,7 @@ export default function FRIA03Komite() {
 
       <main
         ref={printRef}
-        className="mx-auto w-[900px] bg-white px-10 py-8 text-[14px] text-black shadow-lg print:w-full print:shadow-none print:px-0"
+        className="mx-auto w-full max-w-[900px] bg-white px-4 py-6 text-[14px] text-black shadow-lg sm:px-6 md:px-10 md:py-8 print:w-full print:max-w-none print:shadow-none print:px-0"
       >
         <div className="mb-5 border border-black">
           <div className="border-b border-black py-2 text-center">
@@ -1446,7 +1446,7 @@ function QuestionModal({
           <button
             type="submit"
             disabled={saving}
-            className="inline-flex items-center gap-2 rounded-xl bg-orange-500 px-5 py-3 text-sm font-bold text-white hover:bg-orange-600 disabled:cursor-not-allowed disabled:bg-orange-300"
+            className="inline-flex items-center gap-2 rounded-xl bg-[#CC6B27] px-5 py-3 text-sm font-bold text-white hover:bg-[#A8561F] disabled:cursor-not-allowed disabled:bg-[#CC6B27]/50"
           >
             {saving ? (
               <Loader2 size={17} className="animate-spin" />
